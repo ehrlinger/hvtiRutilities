@@ -1,5 +1,13 @@
 # Changelog
 
+## hvtiRutilities 1.5.30
+
+- New
+  [`study_checkpoint_remote()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_remote.md)
+  records a study’s checkpoint remote in `_study.yml`, keeping its other
+  keys. The institution layer calls it after creating the study’s
+  `CORR_STUDIES` repository.
+
 ## hvtiRutilities 1.5.29
 
 - [`study_setup()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_setup.md)
