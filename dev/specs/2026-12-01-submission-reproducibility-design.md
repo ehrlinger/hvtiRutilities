@@ -58,13 +58,20 @@ latest." This is that work.
 
 ### 1. Which checkpoints freeze
 
-A study is **frozen** when its latest checkpoint or closure is one of
+The state is decided by **transition events only**: the latest event in the
+log that either freezes or thaws. Every other kind is ignored, so a later
+`abstract_submitted`, or an automatic `data_received` or `analysis_started`,
+cannot thaw a submitted study by becoming the latest entry. Abandoned entries
+are ignored too, as `study_status()` ignores them. A study with no transition
+event is not frozen.
 
-- `manuscript_submitted`, `revision_submitted`, `manuscript_accepted`,
-  `manuscript_published`;
+The **freezing** events are
+
+- the checkpoint kinds `manuscript_submitted`, `revision_submitted`,
+  `manuscript_accepted`, `manuscript_published`;
 - a closure with outcome `published`;
 
-and is **thawed** by
+and the **thawing** events are
 
 - `revision_requested`: the reviews are back and revision work starts. The
   analyst updates packages and data freely, and `revision_submitted` freezes
@@ -78,18 +85,36 @@ cycle is therefore `manuscript_submitted` (frozen, audited) →
 `revision_requested` (thawed) → `revision_submitted` (frozen, audited), and
 every frozen state stays recoverable through section 4.4.
 
+A closure with any other outcome (`not_published`, `superseded`,
+`abandoned`) is not a transition: it leaves the state as it was.
+
 The kinds come from the administrator-owned Study Tracker table, which can add
-kinds. A kind hvtiRutilities does not know neither freezes nor verifies, so a
-new row there cannot stop every study at once.
+kinds. A kind hvtiRutilities does not know is not a transition: it neither
+freezes, thaws nor verifies, so a new row there cannot stop, or release,
+every study at once.
 
 The word is "frozen", not "held": `held` already names the checkpoint lock in
 `R/study_checkpoint.R`.
 
 ### 2. Verify at submission
 
-`study_checkpoint()` on a freezing kind runs a submission audit after the
-snapshot is committed, and writes its verdict into `CHECKPOINT.yml` as
-`submission_audit`. It reads only local state, as `study_status()` does.
+`study_checkpoint()` on a freezing kind runs a submission audit **inside the
+snapshot, before the commit and tag**, so the verdict is part of the tagged
+`CHECKPOINT.yml` that `study_freeze_state()` reads. Today `.cp_snapshot()`
+runs `.cp_sync_tree()`, then `.cp_write_meta()`, then `.cp_commit_tag()`
+(`R/study_checkpoint.R`). The audit runs between the first two, under the
+checkpoint lock, and its result is passed to `.cp_write_meta()`, which writes
+it as `submission_audit`. A verdict written after the commit would change the
+working tree but not the tagged file, and the tag is the record.
+
+The audit needs no commit of its own to compare against. The files being
+snapshotted are already selected and synced, and `.cp_write_meta()` already
+hashes each one (`meta$files`), so "the checkpoint's snapshot" below means
+those files and hashes. It reads only local state, as `study_status()` does,
+and the render records it reads are already in `.checkpoint/repo`. A failure
+inside the audit records `submission_audit: {verdict: error, reason: ...}`
+and lets the checkpoint proceed, for the same reason the verdict never
+blocks (decision 9).
 
 For each audited output (decision 10 says which), from its latest render
 record:
@@ -145,14 +170,16 @@ network access:
 | field | meaning |
 |---|---|
 | `frozen` | `TRUE`, `FALSE`, or `NA` when the state cannot be read |
-| `kind`, `tag`, `occurred_at` | the checkpoint that froze it, or `NULL` |
-| `lock_recorded`, `lock_current` | `renv.lock` sha256 in that tag's `CHECKPOINT.yml`, and now |
+| `kind`, `tag`, `occurred_at` | the latest transition event (section 1), freezing or thawing, or `NULL` |
+| `lock_recorded`, `lock_current` | `renv.lock` sha256 in the freezing event's tagged `CHECKPOINT.yml`, and now |
 | `manifest_recorded`, `manifest_current` | the same for `manifest.yaml` |
 | `verdict` | that checkpoint's `submission_audit` verdict |
 | `reason` | for `NA`, why |
 
-It reads `.checkpoint/log.yml` and the tag's `CHECKPOINT.yml`, whose format
-stays hvtiRutilities' own. A study with no `.checkpoint/` is `frozen = FALSE`,
+It reads `.checkpoint/log.yml` in order, folding only the transition events
+of section 1, and reads `CHECKPOINT.yml` from the freezing event's tag with
+`git show <tag>:CHECKPOINT.yml`, never from the working tree, whose copy the
+next snapshot overwrites. The format stays hvtiRutilities' own. A study with no `.checkpoint/` is `frozen = FALSE`,
 silently, so an unchecked study behaves as it does today.
 
 #### 4.2 Data (hvtiRutilities)
@@ -380,6 +407,15 @@ against a study share.
 - **State:** a study checkpointed through each kind, then rejected, reopened
   and closed, asserting `frozen` after each; an unknown kind neither freezes
   nor verifies.
+- **Non-transition kinds do not thaw:** `manuscript_submitted`, then
+  `abstract_submitted`, then an automatic `data_received`, then an abandoned
+  entry, then a closure with outcome `abandoned`: still frozen after each, and
+  `tag` still names `manuscript_submitted-1`.
+- **The verdict is in the tag:** after a freezing checkpoint,
+  `git show <tag>:CHECKPOINT.yml` carries `submission_audit`, and
+  `study_freeze_state()` reports it after the working tree's `CHECKPOINT.yml`
+  is overwritten by a later snapshot. An audit that errors records
+  `verdict: error` and the checkpoint is still committed and tagged.
 - **Verify:** one render record per check, each made to fail on its own (an
   edited job, a changed `renv.lock`, a newer data version, an edited output,
   an output with no record), asserting the verdict names exactly that output
