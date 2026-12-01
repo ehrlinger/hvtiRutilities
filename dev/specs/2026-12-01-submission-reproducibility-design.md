@@ -1,8 +1,9 @@
 # Reproducible at submission: verify, then freeze
 
 **Status:** approved, 2026-12-01. John adopted the recommendation on every
-decision under **Decisions**; each is marked **(decided)**. Section 5 still
-needs its own design before it is built.
+decision under **Decisions**; each is marked **(decided)**. Amended the same
+day: a `revision_requested` thaw (decision 13) and `study_restore()` built now
+(section 4.4, decisions 8 and 14). Section 5 still needs its own design.
 
 Most of this lands in `hvtiRutilities`. `hvtiR` carries the package-side guard
 and one `doctor()` line (section 4.3); its `dev/specs/README.md` points here.
@@ -63,9 +64,19 @@ A study is **frozen** when its latest checkpoint or closure is one of
   `manuscript_published`;
 - a closure with outcome `published`;
 
-and is **thawed** by `manuscript_rejected` (the analyst may update before
-resubmitting elsewhere, and the resubmission checkpoints again) or by
-`study_reopen()`. The same kinds trigger the verification in section 2.
+and is **thawed** by
+
+- `revision_requested`: the reviews are back and revision work starts. The
+  analyst updates packages and data freely, and `revision_submitted` freezes
+  the study again at the revised state, with its own audit (decision 13);
+- `manuscript_rejected`: the analyst may update before resubmitting
+  elsewhere, and the resubmission checkpoints again;
+- `study_reopen()`.
+
+The same freezing kinds trigger the verification in section 2. A revision
+cycle is therefore `manuscript_submitted` (frozen, audited) →
+`revision_requested` (thawed) → `revision_submitted` (frozen, audited), and
+every frozen state stays recoverable through section 4.4.
 
 The kinds come from the administrator-owned Study Tracker table, which can add
 kinds. A kind hvtiRutilities does not know neither freezes nor verifies, so a
@@ -189,15 +200,49 @@ and the study has `.checkpoint/`, see decision 2.
 unchanged since the checkpoint, or a warning naming what changed and the tag
 to compare against. This catches the routes the guard cannot stop.
 
+#### 4.4 Going back: `study_restore()`
+
+Freezing protects the submitted state; the analyst also needs to get back to
+it, for example when a reviewer asks about the original analysis after
+revision work has moved the study on. Everything needed is already kept: the
+tag holds the code, `renv.lock` and `manifest.yaml`; GitHub members are pinned
+by `RemoteSha` on a `main` that no family repository can force-push; and
+`.authoritative_path()` reads a version that a restored `manifest.yaml` names
+from `_archive/`, checked by hash. What is missing is the assembly, today a
+`git show` per file and a manual `renv::restore()`.
+
+A new export, `study_restore(tag, to, root = study_root())`:
+
+1. **Into a separate folder, never in place** (decision 14). `to` must not
+   exist. The live study, and any revision work in it, is untouched, so the
+   submitted and revised analyses can run side by side.
+2. Writes the tag's snapshot into `to`: code, `renv.lock`, `renv/activate.R`,
+   `.Rprofile`, `manifest.yaml`, `_study.yml`.
+3. Points the copy's datasets at the **original** study's datasets folder.
+   No data is copied: the copy reads the same files, by the same recorded
+   hashes, from the original's `_archive/`. The mechanism (a path field in
+   `_study.yml` or a link) is an implementation question for the plan;
+   `study_dir("datasets")` is the seam.
+4. Marks the copy in `_study.yml` with `restored_from: {study, tag}`. A
+   restored copy is permanently frozen, takes no checkpoints, and delivers
+   nothing, so it can never file under the parent's Study Tracker record.
+5. Does **not** install packages. It prints the `renv::restore()` command to
+   run in the copy on lri, because a restore is a job and runs on the server,
+   never from the Mac against a study share.
+
+`study_restore()` reads only `.checkpoint/repo` and needs no network. It
+stops, naming the file, when the tag is unknown or a data version the tag's
+manifest names is missing from both the datasets folder and `_archive/`.
+
 ### 5. Prove it (outline; its own design)
 
 A reproduce job, run on demand on lri, never on the Mac:
 
 1. A scratch folder under `/studies/general/_development`.
-2. The tag's snapshot, checked out from `.checkpoint/repo`.
-3. `renv::restore()` of the tag's `renv.lock` into a scratch library.
-4. The tag's `manifest.yaml`. `read_built()` then reads the submitted versions
-   from `_archive/`, each verified by hash.
+2. `study_restore(tag, to = <scratch>)` (section 4.4).
+3. `renv::restore()` in the copy, into its own library.
+4. `read_built()` there reads the submitted versions from `_archive/`, each
+   verified by hash.
 5. Render each audited job.
 6. Compare: tables and estimates with `compare_datasets()` and the parity
    tolerances; figures by the data behind them, because PNG and PDF bytes
@@ -209,7 +254,7 @@ restore need their own design (decision 12).
 
 ## Decisions
 
-All twelve decided 2026-12-01, each as recommended. The alternatives are kept
+All fourteen decided 2026-12-01, each as recommended; 13 and 14, and the reversal of 8, came in the same-day amendment. The alternatives are kept
 because the reasons are harder to recover than the choice.
 
 1. **The override is `after_submission = FALSE`** **(decided)**, the same name
@@ -235,8 +280,15 @@ because the reasons are harder to recover than the choice.
    owns the share, because only it survives a user with write access.
    Rejected: `Sys.chmod()` at a freezing checkpoint, which a group-writable
    share may not honour.
-8. **The helper that restores a tag's `manifest.yaml` is built with section
-   5** **(decided)**, which needs it, not here.
+   Moving the study into git and Azure DevOps does not cover this: data never
+   enters the study's repository (`.cp_data_ext()` and `.cp_data_dirs()` deny
+   it, and no PHI goes in a repo). That work will protect the record of which
+   version was submitted and its hash, so a deletion is provable; only the
+   retention rule, or a governed data store, makes it recoverable.
+8. **The restore helper is built in this round, as `study_restore()`
+   (section 4.4)** **(decided, amended 2026-12-01)**. Originally deferred to
+   section 5; reversed because going back to a submitted state is a need of
+   its own, not only a step of the reproduce job.
 9. **An unverified audit does not block the checkpoint** **(decided)**. It is
    recorded in `CHECKPOINT.yml` and shown by `study_status()`; the record of
    a real event is never refused.
@@ -253,6 +305,19 @@ because the reasons are harder to recover than the choice.
 12. **Section 5 gets its own design, after sections 1 to 4 ship**
     **(decided)**. It is the only real proof, but it is a large piece of work
     and runs occasionally, not on every submission.
+13. **`revision_requested` thaws a frozen study** **(decided 2026-12-01)**.
+    It is a new row in the Study Tracker kinds table (manual, numbered,
+    Manuscript task type), added by its administrator, because extension
+    happens there and the thaw then reaches `CORR_STUDIES` as part of the
+    study's history. hvtiRutilities ships the base row in
+    `inst/checkpoint-kinds.yml` and knows the kind as thawing. Until the live
+    table carries it, `after_submission = TRUE` on each command still works.
+    Rejected: a hvtiRutilities-only `study_thaw()`, which would record the
+    thaw nowhere the Tracker sees.
+14. **`study_restore()` writes a separate folder, never the live study**
+    **(decided 2026-12-01)**. Rejected: restoring in place after copying the
+    current state aside, which overwrites revision work if the copy step is
+    wrong and makes the two analyses impossible to run side by side.
 
 ## Testing
 
@@ -276,6 +341,16 @@ against a study share.
 - **Recovery path:** after an overridden update, restoring the tag's
   `manifest.yaml` makes `read_built()` return the submitted version from
   `_archive/`. Section 5 depends on this, so it is pinned now.
+- **Revision cycle:** `manuscript_submitted` → `revision_requested` →
+  `revision_submitted`, asserting frozen, thawed, frozen; `update_manifest()`
+  passes without the override only while thawed.
+- **Restore:** after a revision moves the data and the lockfile,
+  `study_restore(tag, to)` produces a copy whose `renv.lock` and
+  `manifest.yaml` are byte-identical to the tag's, whose `read_built()`
+  returns the submitted version, and whose `_study.yml` carries
+  `restored_from`. The live study is byte-identical before and after. An
+  existing `to`, an unknown tag, and a missing archived version each stop
+  with the name. A checkpoint in the copy stops.
 - **hvtiR:** `local_mocked_bindings()` over a wrapper, `freeze_state()`,
   returning each shape; for each command, `install_members()` is or is not
   called and the message names the tag. `setup(upgrade = FALSE)` passes. A
@@ -284,7 +359,9 @@ against a study share.
 
 ## Release order
 
-1. hvtiRutilities: sections 1 to 4.2 and the state export, a patch bump.
+1. hvtiRutilities: sections 1 to 4.2, 4.4, the state export and the
+   `revision_requested` base row, a patch bump. Ask the Study Tracker
+   administrator to add `revision_requested` to the live table.
 2. hvtiR: section 4.3, a patch bump. Its floor on hvtiRutilities does not
    move (the bootstrap problem).
 3. Section 5, after its own design.

@@ -26,7 +26,7 @@ condenses it; `plan` files carry none.
 
 | date | note | status |
 |---|---|---|
-| 2026-12-01 | [Reproducible at submission: verify, then freeze](2026-12-01-submission-reproducibility-design.md) | design; approved 2026-12-01, all twelve decisions as recommended; not built; spans hvtiR (package-side guard, `doctor()` line) |
+| 2026-12-01 | [Reproducible at submission: verify, then freeze](2026-12-01-submission-reproducibility-design.md) | design; approved 2026-12-01, amended the same day (revision thaw, `study_restore()`); not built; spans hvtiR (package-side guard, `doctor()` line) |
 | 2026-10-23 | [Working-read gate: implementation plan](2026-10-23-working-read-gate-plan.md) | plan for the design below; Part A here (four tasks), Part B in hvtiRtemplates (four tasks) |
 | 2026-10-23 | [The working-read gate: draft or final, not the folder](2026-10-23-working-read-gate-design.md) | design; approved 2026-10-23, section 7 included; amends decision 5 of the one-version-scheme design; not built |
 | 2026-10-13 | [One version scheme: implementation plan (deprecation release)](2026-10-13-one-version-scheme-plan.md) | plan for the design below; nine tasks; the removal release gets its own plan |
