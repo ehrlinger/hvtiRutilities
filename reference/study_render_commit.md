@@ -82,6 +82,6 @@ if (nzchar(Sys.which("git"))) {
   })
   unlink(root, recursive = TRUE)
 }
-#> [1] "9ab77f3"
+#> [1] "a5fe5f4"
 # }
 ```

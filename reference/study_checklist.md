@@ -44,7 +44,7 @@ dir.create(root, showWarnings = FALSE)
 cat(study_checklist(study_status(root)), sep = "\n")
 #> # Study readiness
 #> 
-#> Study root: `/tmp/RtmpYQlF5u/study-checklist-example`
+#> Study root: `/tmp/Rtmpp60qsM/study-checklist-example`
 #> 
 #> ## Checks
 #> 
