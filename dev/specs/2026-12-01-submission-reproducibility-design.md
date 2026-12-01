@@ -1,0 +1,285 @@
+# Reproducible at submission: verify, then freeze
+
+**Status:** draft, 2026-12-01. Nothing here is decided. Every decision under
+**Open decisions** is John's, and each lists what Claude recommends.
+
+Most of this lands in `hvtiRutilities`. `hvtiR` carries the package-side guard
+and one `doctor()` line (section 4.3); its `dev/specs/README.md` points here.
+
+## The goal
+
+When a study submits a manuscript, the numbers in it must be reproducible:
+the same code, run on the same packages and the same data, gives the same
+results, and the family can show that. "Complete" means four layers:
+
+1. **Record** what the submission depends on.
+2. **Verify**, at submission, that the outputs in the manuscript came from
+   what was recorded.
+3. **Freeze** it, so nothing moves afterwards without a recorded decision.
+4. **Prove** it, on demand, by regenerating the outputs in a clean
+   environment.
+
+## What exists
+
+Measured on `main`: hvtiRutilities 1.5.29 (`14e4159`), hvtiR 1.3.12
+(`db85b4c`).
+
+| Layer | Exists | Missing |
+|---|---|---|
+| Record: code | `study_checkpoint()` commits an allow-listed snapshot to `.checkpoint/repo/` and tags it (`R/checkpoint_select.R`) | |
+| Record: packages | the snapshot commits `renv.lock`; `CHECKPOINT.yml` records its sha256 and the installed hvtiR family versions (`R/checkpoint_meta.R`) | whether the installed library matches `renv.lock` |
+| Record: data | the snapshot commits `manifest.yaml`; `CHECKPOINT.yml` records its sha256 and `verify_manifest()`'s verdict per dataset. Each dataset version is a dated parquet with its sha256; earlier versions move to `_archive/` and nothing deletes them (`R/registered_versions.R`) | |
+| Record: environment | `R.version.string` and `R.version$platform` | OS release, BLAS/LAPACK, system libraries, configured repositories |
+| Record: outputs | render commits and render records tie each published output's sha256 to the commit of the code that drew it (`R/study_render_commit.R`; hvtiR `dev/specs/2026-10-29-figure-provenance-design.md`). The render's provenance records the `renv.lock` hash, the input data hashes, the seed and `RNGkind()` (`R/provenance.R`) | |
+| Verify | | **everything.** No check joins the render records to the checkpoint. A figure drawn under last month's data or lockfile goes into a `manuscript_submitted` checkpoint without comment |
+| Freeze | `hvtiR::setup(upgrade = FALSE)`, "for a study in revision, whose versions must not move", if the analyst remembers it | **everything else.** `hvtiR::update()` and `install()` move members to GitHub `main`; `update_manifest()` registers a rebuilt source as the current version, and "jobs read the new version from then on". None says the study was submitted |
+| Prove | the parts: `renv::restore()`, `.authoritative_path()` reading a version a restored `manifest.yaml` names from `_archive/`, `compare_datasets()` with the parity tolerances | nothing assembles them |
+
+The figure-provenance design anticipated layer 2: "A later checkpoint
+verification (separate work) can flag figures whose commit is not the job's
+latest." This is that work.
+
+## What this is not
+
+- **Not a new freeze action.** The checkpoint is the freeze point. A separate
+  `freeze()` would duplicate it with less.
+- **Not reproducibility in hvtiR.** The 2026-09-01 decision stands
+  (hvtiR `dev/specs/2026-09-01-snapshot-restore-design.md`): it belongs to renv
+  and the study layer. hvtiR only stops undoing what they recorded.
+- **Not a lock on the library or the share.** `renv::update()`,
+  `install.packages()`, and files deleted from `_archive/` by hand cannot be
+  stopped from R. They are detected (sections 4.3 and 2), not prevented.
+- **Not `90_estimates/`.** Model fits are derived. The checkpoint excludes them
+  by design, and a rerun rebuilds them.
+
+## Design
+
+### 1. Which checkpoints freeze
+
+A study is **frozen** when its latest checkpoint or closure is one of
+
+- `manuscript_submitted`, `revision_submitted`, `manuscript_accepted`,
+  `manuscript_published`;
+- a closure with outcome `published`;
+
+and is **thawed** by `manuscript_rejected` (the analyst may update before
+resubmitting elsewhere, and the resubmission checkpoints again) or by
+`study_reopen()`. The same kinds trigger the verification in section 2.
+
+The kinds come from the administrator-owned Study Tracker table, which can add
+kinds. A kind hvtiRutilities does not know neither freezes nor verifies, so a
+new row there cannot stop every study at once.
+
+The word is "frozen", not "held": `held` already names the checkpoint lock in
+`R/study_checkpoint.R`.
+
+### 2. Verify at submission
+
+`study_checkpoint()` on a freezing kind runs a submission audit after the
+snapshot is committed, and writes its verdict into `CHECKPOINT.yml` as
+`submission_audit`. It reads only local state, as `study_status()` does.
+
+For each audited output (open decision 10 says which), from its latest render
+record:
+
+| check | passes when |
+|---|---|
+| `code` | the job file, and the shared code it sources (open decision 11), are byte-identical between the record's commit and the checkpoint's snapshot |
+| `packages` | the record's `renv_lock` sha256 equals the checkpoint's |
+| `data` | every input in the record's provenance names the sha256 the checkpoint's `manifest.yaml` records as that dataset's current version |
+| `unchanged` | the output on disk still has the sha256 the record gives; it was not edited after the render |
+| `recorded` | the output has a render record at all; an output with none is reported as `unrecorded` |
+
+Two study-wide checks join them:
+
+| check | passes when |
+|---|---|
+| `library` | every package `renv.lock` pins is installed at the pinned version (`RemoteSha` for GitHub packages) |
+| `data_present` | every current dataset version the manifest names exists and matches its sha256 (`verify_manifest()`'s existing verdict) |
+
+The verdict is `verified` when every check passes, otherwise `unverified`, with
+each failing output and check listed. `study_status()` shows it on the
+`checkpoints` row ("manuscript_submitted-2, unverified: 3 figures drawn under
+an older manifest").
+
+The audit **records; it does not block** (open decision 9). The checkpoint
+records a real event: the manuscript was submitted whether or not the audit
+passes, and refusing to record it would lose the snapshot when it matters
+most. An unverified submission is fixed by re-rendering and taking a
+`revision_submitted` checkpoint, or knowingly accepted, but never silently.
+
+### 3. Record the environment
+
+`CHECKPOINT.yml` gains an `environment` block, a few lines in
+`.cp_write_meta()`:
+
+- `os`: `utils::osVersion`
+- `blas`, `lapack`: `extSoftVersion()[["BLAS"]]`, `La_library()`, `La_version()`
+- `system`: the rest of `extSoftVersion()` (PCRE, ICU, zlib and the like)
+- `repos`: `getOption("repos")`, so a restore knows where CRAN packages came
+  from and whether that was a dated snapshot
+
+These are what a numeric difference after a server rebuild traces back to.
+The arrow C++20 failure on lri (2026-10-27) was a system-library difference
+nothing in the study recorded.
+
+### 4. Freeze after submission
+
+#### 4.1 The state
+
+A new export, `study_freeze_state(root = study_root())`, read-only and with no
+network access:
+
+| field | meaning |
+|---|---|
+| `frozen` | `TRUE`, `FALSE`, or `NA` when the state cannot be read |
+| `kind`, `tag`, `occurred_at` | the checkpoint that froze it, or `NULL` |
+| `lock_recorded`, `lock_current` | `renv.lock` sha256 in that tag's `CHECKPOINT.yml`, and now |
+| `manifest_recorded`, `manifest_current` | the same for `manifest.yaml` |
+| `verdict` | that checkpoint's `submission_audit` verdict |
+| `reason` | for `NA`, why |
+
+It reads `.checkpoint/log.yml` and the tag's `CHECKPOINT.yml`, whose format
+stays hvtiRutilities' own. A study with no `.checkpoint/` is `frozen = FALSE`,
+silently, so an unchecked study behaves as it does today.
+
+#### 4.2 Data (hvtiRutilities)
+
+In a frozen study:
+
+- `update_manifest()` stops before registering a new version of any dataset.
+  The message names the checkpoint and the datasets whose source changed.
+- `register_data()` stops when it would replace the current version of a
+  dataset already in the manifest. A new, distinctly named dataset changes
+  nothing the submission read, and passes (open decision 6).
+
+Both take the override (open decision 1). A version registered past it is
+recorded in `manifest.yaml` with the checkpoint it moved past, so the next
+checkpoint shows the move was deliberate. Legitimate cases exist: a reviewer
+asks for longer follow-up and an extended extract arrives. The guard makes
+that a decision rather than a side effect of rerunning a build.
+
+#### 4.3 Packages (hvtiR)
+
+`hvtiR::update()` and `install()`, and `setup()` with `upgrade = TRUE` on an
+existing study, stop before installing anything. `setup(upgrade = FALSE)`
+restores the lockfile without moving a pin, so it passes.
+
+```
+✖ ST-1234 was checkpointed as manuscript_submitted-2 on 2026-11-18, so its
+  package versions are frozen and nothing was installed.
+ℹ To put back the submitted versions, run hvtiR::setup(..., upgrade = FALSE).
+ℹ To move them on purpose, run update(after_submission = TRUE), then take a
+  revision_submitted checkpoint when the revision goes out.
+```
+
+The override is its own argument. `force` already means "overwrite a loaded
+namespace", and one `TRUE` must not bypass two unrelated guards.
+
+**The bootstrap problem.** hvtiR reaches hvtiRutilities through
+`utilities_fn()`, which *installs* hvtiRutilities into the study's library when
+it is below `UTILITIES_FLOOR`. Raising the floor for `study_freeze_state()`
+would make the guard's first act an install into the frozen study. So the
+guard looks the function up in the installed hvtiRutilities without
+installing, and `UTILITIES_FLOOR` does not move. When the function is missing
+and the study has `.checkpoint/`, see open decision 2.
+
+`hvtiR::doctor()` gains a line for a frozen study: lockfile and manifest
+unchanged since the checkpoint, or a warning naming what changed and the tag
+to compare against. This catches the routes the guard cannot stop.
+
+### 5. Prove it (outline; its own design)
+
+A reproduce job, run on demand on lri, never on the Mac:
+
+1. A scratch folder under `/studies/general/_development`.
+2. The tag's snapshot, checked out from `.checkpoint/repo`.
+3. `renv::restore()` of the tag's `renv.lock` into a scratch library.
+4. The tag's `manifest.yaml`. `read_built()` then reads the submitted versions
+   from `_archive/`, each verified by hash.
+5. Render each audited job.
+6. Compare: tables and estimates with `compare_datasets()` and the parity
+   tolerances; figures by the data behind them, because PNG and PDF bytes
+   differ across font and device versions.
+
+The result is a report and a checkpoint attribute (`reproduced: <date>`). This
+section fixes the shape only. Step 6's comparison rules and the cost of a full
+restore need their own design (open decision 12).
+
+## Open decisions
+
+1. **The override's name.** Recommend `after_submission = FALSE`, the same in
+   hvtiR and hvtiRutilities, because it names the fact the analyst knows.
+2. **A checkpointed study whose hvtiRutilities predates
+   `study_freeze_state()`.** (a) Fail closed: stop and name the override.
+   (b) Fail open with a warning. (c) hvtiR reads `.checkpoint/log.yml` itself,
+   taking on hvtiRutilities' storage format and a `yaml` dependency.
+   Recommend (a). Checkpoints arrived in November 2026, so few studies are
+   affected, and a stop that names the override costs one rerun.
+3. **`frozen = NA`** (a git failure, an unreadable tag). Recommend the same as
+   decision 2.
+4. **Does `abstract_submitted` freeze and verify?** Recommend no. Abstracts are
+   rarely rerun, and freezing them would stop most active studies for most of
+   their life.
+5. **Is `install()` guarded?** It installs every member, so it moves versions
+   as `update()` does. Recommend yes.
+6. **Registering a new dataset in a frozen study.** Recommend it passes.
+7. **Protecting `_archive/`.** (a) Today's hash check only. (b) A freezing
+   checkpoint makes the submitted versions read-only with `Sys.chmod()`, which
+   a group-writable share may not honour. (c) A share-level retention rule.
+   Recommend (a) here, and (c) raised with whoever owns the share, because
+   only it survives a user with write access.
+8. **A helper to restore the submitted `manifest.yaml`.** Recommend building
+   it as part of section 5, which needs it, rather than here.
+9. **Does an unverified audit block the checkpoint?** Recommend no: record it,
+   show it in `study_status()`, and never block the record of a real event.
+10. **Which outputs are audited.** (a) The latest render of every job with a
+    render record. (b) Only outputs declared for the submission, through
+    `attributes` or a `submission.yml`. (c) (a), narrowed by (b) when given.
+    Recommend (c). Nothing today ties a figure to the `.docx` it was pasted
+    into, so (a) is the only default that needs no new habit; (b) is the
+    honest answer when an analyst knows.
+11. **What `code` compares.** The job file alone misses a change to a helper
+    it sources; the whole snapshot flags every figure when any unrelated job
+    changes. Recommend the job file plus the study's shared code folders,
+    and listing which file differs.
+12. **Section 5 as a separate design.** Recommend yes, after sections 1 to 4
+    ship. It is the only real proof, but it is a large piece of work and runs
+    occasionally, not on every submission.
+
+## Testing
+
+All through temp studies (`study_setup(renv = FALSE)`, as the `study_close()`
+example does) and mocked seams. Nothing installs; nothing runs on the Mac
+against a study share.
+
+- **State:** a study checkpointed through each kind, then rejected, reopened
+  and closed, asserting `frozen` after each; an unknown kind neither freezes
+  nor verifies.
+- **Verify:** one render record per check, each made to fail on its own (an
+  edited job, a changed `renv.lock`, a newer data version, an edited output,
+  an output with no record), asserting the verdict names exactly that output
+  and check, and that the checkpoint is still committed and tagged.
+- **Environment:** `CHECKPOINT.yml` carries every field in section 3.
+- **Data freeze:** in a frozen study, `update_manifest()` with a changed
+  source stops and leaves `manifest.yaml`, the current parquet and `_archive/`
+  byte-identical; with the override it registers and records the checkpoint
+  it moved past. `register_data()` of a new dataset passes; of an existing
+  one, stops.
+- **Recovery path:** after an overridden update, restoring the tag's
+  `manifest.yaml` makes `read_built()` return the submitted version from
+  `_archive/`. Section 5 depends on this, so it is pinned now.
+- **hvtiR:** `local_mocked_bindings()` over a wrapper, `freeze_state()`,
+  returning each shape; for each command, `install_members()` is or is not
+  called and the message names the tag. `setup(upgrade = FALSE)` passes. A
+  frozen study does **not** trigger `utilities_fn()`'s install (the bootstrap
+  regression test). The one-call `pak` test is unaffected.
+
+## Release order
+
+1. hvtiRutilities: sections 1 to 4.2 and the state export, a patch bump.
+2. hvtiR: section 4.3, a patch bump. Its floor on hvtiRutilities does not
+   move (the bootstrap problem).
+3. Section 5, after its own design.
+
+Each step is a patch digit. Whether the set warrants a minor is John's call.
