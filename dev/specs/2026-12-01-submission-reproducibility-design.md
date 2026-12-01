@@ -58,8 +58,15 @@ latest." This is that work.
 
 ### 1. Which checkpoints freeze
 
-The state is decided by **transition events only**: the latest event in the
-log that either freezes or thaws. Every other kind is ignored, so a later
+The state is decided by **transition events only**: the latest event that
+either freezes or thaws, **latest by the date it happened, not by its place in
+the log**. The date is `occurred_at` for a checkpoint, `closed_at` for a
+closure and `reopened_at` for a reopening; events on the same date fall back
+to log order. Checkpoints are routinely recorded after the fact, and not
+always in order: on 2026-12-01 ST1370 recorded `manuscript_published`
+(2026-06-12) and then `manuscript_accepted` (2026-05-26). By log order the
+acceptance would govern, and a backfilled thaw logged after a freeze would
+thaw a study that is in fact frozen. Every other kind is ignored, so a later
 `abstract_submitted`, or an automatic `data_received` or `analysis_started`,
 cannot thaw a submitted study by becoming the latest entry. Abandoned entries
 are ignored too, as `study_status()` ignores them. A study with no transition
@@ -176,8 +183,8 @@ network access:
 | `verdict` | that checkpoint's `submission_audit` verdict |
 | `reason` | for `NA`, why |
 
-It reads `.checkpoint/log.yml` in order, folding only the transition events
-of section 1, and reads `CHECKPOINT.yml` from the freezing event's tag with
+It reads `.checkpoint/log.yml`, sorts the transition events of section 1 by
+event date (log order breaking ties), folds them, and reads `CHECKPOINT.yml` from the freezing event's tag with
 `git show <tag>:CHECKPOINT.yml`, never from the working tree, whose copy the
 next snapshot overwrites. The format stays hvtiRutilities' own. A study with no `.checkpoint/` is `frozen = FALSE`,
 silently, so an unchecked study behaves as it does today.
@@ -411,6 +418,11 @@ against a study share.
   `abstract_submitted`, then an automatic `data_received`, then an abandoned
   entry, then a closure with outcome `abandoned`: still frozen after each, and
   `tag` still names `manuscript_submitted-1`.
+- **Event date, not log order:** ST1370's real sequence, `manuscript_published`
+  dated 2026-06-12 logged before `manuscript_accepted` dated 2026-05-26:
+  frozen, and `tag` names `manuscript_published-1`. Then a backfilled
+  `revision_requested` dated before a logged-earlier `revision_submitted`:
+  still frozen. Two transitions on the same date follow log order.
 - **The verdict is in the tag:** after a freezing checkpoint,
   `git show <tag>:CHECKPOINT.yml` carries `submission_audit`, and
   `study_freeze_state()` reports it after the working tree's `CHECKPOINT.yml`
