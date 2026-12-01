@@ -252,6 +252,58 @@ The result is a report and a checkpoint attribute (`reproduced: <date>`). This
 section fixes the shape only. Step 6's comparison rules and the cost of a full
 restore need their own design (decision 12).
 
+## Team adoption
+
+This design adds safety by adding machinery, and machinery the team does not
+understand gets bypassed with the override. So the documentation is part of
+the deliverable, not a follow-up: **nothing in this design ships until the
+lifecycle vignette below ships with it.**
+
+### What the analyst has to learn
+
+The surface is kept deliberately small. Everything else happens inside
+commands the team already runs.
+
+| new to learn | when |
+|---|---|
+| take the checkpoint at each manuscript event, which they already do | submitted, revision requested, revision submitted, accepted, published |
+| read the audit verdict `study_checkpoint()` prints | at each submission |
+| `after_submission = TRUE` | only to move a frozen study on purpose |
+| `study_restore(tag, to)` | to get the submitted state back |
+| `setup(derived_from =, from =, tag =)` | to fork a new analysis from a published one (hvtiR exploratory design, amendment of 2026-12-01) |
+
+### The vignette
+
+A new hvtiRutilities vignette, `vignette("study-lifecycle")`. Today no
+vignette in hvtiRutilities mentions checkpoints; only hvtiR's
+`vignette("start-here")` does. One page, following one study from setup to
+a fork:
+
+1. **A table of states:** for open, frozen and thawed, what each installing
+   and registering command does, and which checkpoint moves the study between
+   them.
+2. **The revision cycle as a worked example:** submit, read the audit, reviews
+   come back, thaw, revise, resubmit.
+3. **Going back:** `study_restore()` into a separate folder, and the
+   `renv::restore()` it prints, run on lri.
+4. **Forking from a published study,** with the ST935 clustering work as the
+   motivating case, described without patient detail.
+5. **What it does not protect:** data deleted from `_archive/` by hand, and
+   `renv::update()` or `install.packages()` run directly; `doctor()` reports
+   the second, only the share's retention rule prevents the first.
+
+hvtiR's `vignette("start-here")` links to it from its checkpoint paragraph.
+The prose follows the house voice: written for the analyst who has to use
+it, not for the person who designed it.
+
+### Messages that teach
+
+Every stop this design adds names three things: what is frozen and since which
+checkpoint, how to get the submitted state back, and how to move on purpose.
+The example in section 4.3 is the pattern. A message that only says "frozen"
+sends the analyst to the override without telling them what they are
+overriding.
+
 ## Decisions
 
 All fourteen decided 2026-12-01, each as recommended; 13 and 14, and the reversal of 8, came in the same-day amendment. The alternatives are kept
@@ -359,8 +411,9 @@ against a study share.
 
 ## Release order
 
-1. hvtiRutilities: sections 1 to 4.2, 4.4, the state export and the
-   `revision_requested` base row, a patch bump. Ask the Study Tracker
+1. hvtiRutilities: sections 1 to 4.2, 4.4, the state export, the
+   `revision_requested` base row and `vignette("study-lifecycle")`, a patch
+   bump. Ask the Study Tracker
    administrator to add `revision_requested` to the live table.
 2. hvtiR: section 4.3, a patch bump. Its floor on hvtiRutilities does not
    move (the bootstrap problem).
