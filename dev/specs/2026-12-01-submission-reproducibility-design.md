@@ -1,7 +1,8 @@
 # Reproducible at submission: verify, then freeze
 
-**Status:** draft, 2026-12-01. Nothing here is decided. Every decision under
-**Open decisions** is John's, and each lists what Claude recommends.
+**Status:** approved, 2026-12-01. John adopted the recommendation on every
+decision under **Decisions**; each is marked **(decided)**. Section 5 still
+needs its own design before it is built.
 
 Most of this lands in `hvtiRutilities`. `hvtiR` carries the package-side guard
 and one `doctor()` line (section 4.3); its `dev/specs/README.md` points here.
@@ -79,12 +80,12 @@ The word is "frozen", not "held": `held` already names the checkpoint lock in
 snapshot is committed, and writes its verdict into `CHECKPOINT.yml` as
 `submission_audit`. It reads only local state, as `study_status()` does.
 
-For each audited output (open decision 10 says which), from its latest render
+For each audited output (decision 10 says which), from its latest render
 record:
 
 | check | passes when |
 |---|---|
-| `code` | the job file, and the shared code it sources (open decision 11), are byte-identical between the record's commit and the checkpoint's snapshot |
+| `code` | the job file, and the shared code it sources (decision 11), are byte-identical between the record's commit and the checkpoint's snapshot |
 | `packages` | the record's `renv_lock` sha256 equals the checkpoint's |
 | `data` | every input in the record's provenance names the sha256 the checkpoint's `manifest.yaml` records as that dataset's current version |
 | `unchanged` | the output on disk still has the sha256 the record gives; it was not edited after the render |
@@ -102,7 +103,7 @@ each failing output and check listed. `study_status()` shows it on the
 `checkpoints` row ("manuscript_submitted-2, unverified: 3 figures drawn under
 an older manifest").
 
-The audit **records; it does not block** (open decision 9). The checkpoint
+The audit **records; it does not block** (decision 9). The checkpoint
 records a real event: the manuscript was submitted whether or not the audit
 passes, and refusing to record it would lose the snapshot when it matters
 most. An unverified submission is fixed by re-rendering and taking a
@@ -151,9 +152,9 @@ In a frozen study:
   The message names the checkpoint and the datasets whose source changed.
 - `register_data()` stops when it would replace the current version of a
   dataset already in the manifest. A new, distinctly named dataset changes
-  nothing the submission read, and passes (open decision 6).
+  nothing the submission read, and passes (decision 6).
 
-Both take the override (open decision 1). A version registered past it is
+Both take the override (`after_submission`, decision 1). A version registered past it is
 recorded in `manifest.yaml` with the checkpoint it moved past, so the next
 checkpoint shows the move was deliberate. Legitimate cases exist: a reviewer
 asks for longer follow-up and an extended extract arrives. The guard makes
@@ -182,7 +183,7 @@ it is below `UTILITIES_FLOOR`. Raising the floor for `study_freeze_state()`
 would make the guard's first act an install into the frozen study. So the
 guard looks the function up in the installed hvtiRutilities without
 installing, and `UTILITIES_FLOOR` does not move. When the function is missing
-and the study has `.checkpoint/`, see open decision 2.
+and the study has `.checkpoint/`, see decision 2.
 
 `hvtiR::doctor()` gains a line for a frozen study: lockfile and manifest
 unchanged since the checkpoint, or a warning naming what changed and the tag
@@ -204,48 +205,54 @@ A reproduce job, run on demand on lri, never on the Mac:
 
 The result is a report and a checkpoint attribute (`reproduced: <date>`). This
 section fixes the shape only. Step 6's comparison rules and the cost of a full
-restore need their own design (open decision 12).
+restore need their own design (decision 12).
 
-## Open decisions
+## Decisions
 
-1. **The override's name.** Recommend `after_submission = FALSE`, the same in
-   hvtiR and hvtiRutilities, because it names the fact the analyst knows.
+All twelve decided 2026-12-01, each as recommended. The alternatives are kept
+because the reasons are harder to recover than the choice.
+
+1. **The override is `after_submission = FALSE`** **(decided)**, the same name
+   in hvtiR and hvtiRutilities, because it names the fact the analyst knows.
 2. **A checkpointed study whose hvtiRutilities predates
-   `study_freeze_state()`.** (a) Fail closed: stop and name the override.
-   (b) Fail open with a warning. (c) hvtiR reads `.checkpoint/log.yml` itself,
-   taking on hvtiRutilities' storage format and a `yaml` dependency.
-   Recommend (a). Checkpoints arrived in November 2026, so few studies are
-   affected, and a stop that names the override costs one rerun.
-3. **`frozen = NA`** (a git failure, an unreadable tag). Recommend the same as
-   decision 2.
-4. **Does `abstract_submitted` freeze and verify?** Recommend no. Abstracts are
-   rarely rerun, and freezing them would stop most active studies for most of
-   their life.
-5. **Is `install()` guarded?** It installs every member, so it moves versions
-   as `update()` does. Recommend yes.
-6. **Registering a new dataset in a frozen study.** Recommend it passes.
-7. **Protecting `_archive/`.** (a) Today's hash check only. (b) A freezing
-   checkpoint makes the submitted versions read-only with `Sys.chmod()`, which
-   a group-writable share may not honour. (c) A share-level retention rule.
-   Recommend (a) here, and (c) raised with whoever owns the share, because
-   only it survives a user with write access.
-8. **A helper to restore the submitted `manifest.yaml`.** Recommend building
-   it as part of section 5, which needs it, rather than here.
-9. **Does an unverified audit block the checkpoint?** Recommend no: record it,
-   show it in `study_status()`, and never block the record of a real event.
-10. **Which outputs are audited.** (a) The latest render of every job with a
-    render record. (b) Only outputs declared for the submission, through
-    `attributes` or a `submission.yml`. (c) (a), narrowed by (b) when given.
-    Recommend (c). Nothing today ties a figure to the `.docx` it was pasted
-    into, so (a) is the only default that needs no new habit; (b) is the
-    honest answer when an analyst knows.
-11. **What `code` compares.** The job file alone misses a change to a helper
-    it sources; the whole snapshot flags every figure when any unrelated job
-    changes. Recommend the job file plus the study's shared code folders,
-    and listing which file differs.
-12. **Section 5 as a separate design.** Recommend yes, after sections 1 to 4
-    ship. It is the only real proof, but it is a large piece of work and runs
-    occasionally, not on every submission.
+   `study_freeze_state()` fails closed** **(decided)**: hvtiR stops and names
+   the override. Rejected: failing open with a warning, and hvtiR reading
+   `.checkpoint/log.yml` itself, which would take on hvtiRutilities' storage
+   format and a `yaml` dependency. Checkpoints arrived in November 2026, so
+   few studies are affected, and a stop that names the override costs one
+   rerun.
+3. **`frozen = NA` fails closed too** **(decided)**, for the same reason: a git
+   failure or an unreadable tag is not evidence the study is open.
+4. **`abstract_submitted` neither freezes nor verifies** **(decided)**.
+   Abstracts are rarely rerun, and freezing them would stop most active
+   studies for most of their life.
+5. **`install()` is guarded** **(decided)**. It installs every member, so it
+   moves versions as `update()` does.
+6. **Registering a new, distinctly named dataset in a frozen study passes**
+   **(decided)**. It changes nothing the submission read.
+7. **`_archive/` keeps today's protection, the hash check** **(decided)**. A
+   share-level retention rule on `_archive/` is raised separately with whoever
+   owns the share, because only it survives a user with write access.
+   Rejected: `Sys.chmod()` at a freezing checkpoint, which a group-writable
+   share may not honour.
+8. **The helper that restores a tag's `manifest.yaml` is built with section
+   5** **(decided)**, which needs it, not here.
+9. **An unverified audit does not block the checkpoint** **(decided)**. It is
+   recorded in `CHECKPOINT.yml` and shown by `study_status()`; the record of
+   a real event is never refused.
+10. **The audit covers the latest render of every job with a render record,
+    narrowed to declared outputs when the analyst gives them** **(decided)**,
+    through `attributes` or a `submission.yml`. Nothing today ties a figure to
+    the `.docx` it was pasted into, so the full set is the only default that
+    needs no new habit, and a declared list is the honest answer when an
+    analyst knows.
+11. **`code` compares the job file plus the study's shared code folders**
+    **(decided)**, and lists which file differs. The job file alone misses a
+    change to a helper it sources; the whole snapshot flags every figure when
+    any unrelated job changes.
+12. **Section 5 gets its own design, after sections 1 to 4 ship**
+    **(decided)**. It is the only real proof, but it is a large piece of work
+    and runs occasionally, not on every submission.
 
 ## Testing
 
