@@ -143,24 +143,36 @@ Two study-wide checks join them:
 |---|---|
 | `library` | every package `renv.lock` pins is installed at the pinned version (`RemoteSha` for GitHub packages) |
 | `data_present` | every current dataset version the manifest names exists and matches its sha256 (`verify_manifest()`'s existing verdict) |
-| `manuscript` | at `manuscript_submitted` and `revision_submitted` only: the checkpoint's `documents:` lists a file under `50_documents/submitted/` (legacy `documents/submitted/`) whose sha256 is not in the previous submission checkpoint's `documents:`; reported as `no_manuscript` otherwise |
+| `manuscript` | at `manuscript_submitted` and `revision_submitted` only: the checkpoint's `documents:` lists a file under `50_documents/submitted/*/manuscript/` (legacy `documents/submitted/*/manuscript/`) whose sha256 is not in the previous submission checkpoint's `documents:`; reported as `no_manuscript` otherwise |
 
 #### The submitted manuscript
 
-The manuscript as sent, and on a revision the response to reviewers, goes in
-`50_documents/submitted/<date sent>/` before the checkpoint is taken, one
-folder per round. It is **never committed**. D9 of the checkpoint design
-already keeps every file in `50_documents/` other than `.qmd` and `.bib` out
-of the repository, because a submitted document or a supplement can carry
-participant-level detail that no extension rule detects, and `.docx` and
-`.pdf` are hard-denied anywhere else. What D9 does record is each file's path,
-size and sha256 in the tagged `CHECKPOINT.yml`, so the tag binds the
-submission to the exact files sent.
+Each round goes in its own folder, `50_documents/submitted/<date sent>/`,
+filled before the checkpoint is taken, with two subfolders:
+
+| subfolder | holds |
+|---|---|
+| `manuscript/` | the manuscript as sent, in whatever form it went (`.docx`, `.pdf`, a rendered or source `.qmd`), and its supplements |
+| `correspondence/` | the cover letter, and on a revision the response to reviewers |
+
+Nothing under `submitted/` is ever committed. D9 of the checkpoint design
+already keeps every file in `50_documents/` out of the repository **except
+`.qmd` and `.bib`**, which it commits as document sources. That exception
+does not reach `submitted/`: the selector treats every file there, whatever
+its extension, as a D9 document, recorded in `documents:` by path, size and
+sha256 and never committed. Without that rule a manuscript submitted as a
+`.qmd` would enter the repository, and the `manuscript` check, which reads
+`documents:`, would not see it. The working `.qmd` and `.bib` elsewhere in
+`50_documents/` are committed as before. The reason is D9's own: a submitted
+document or a supplement can carry participant-level detail that no
+extension rule detects. The tag still binds the submission to the exact files
+sent.
 
 The `manuscript` check turns that record into a habit. It asks for a file in
-`submitted/` that the previous submission checkpoint did not already record,
-so a revision taken with only the first round's manuscript in place is
-reported, not silently accepted. Like every check it records and does not
+a `manuscript/` subfolder that the previous submission checkpoint did not
+already record, so a revision taken with only the first round's manuscript in
+place is reported, not silently accepted, and so is one where only a new
+response letter was filed: `correspondence/` never satisfies the check. Like every check it records and does not
 block (decision 9). Earlier rounds stay in their dated folders: the tag holds
 their hashes, and only the share holds the files, so getting one back depends
 on the share's retention (issue #155), exactly as D9 already does for every
@@ -327,7 +339,7 @@ commands the team already runs.
 |---|---|
 | take the checkpoint at each manuscript event, which they already do | submitted, revision requested, revision submitted, accepted, published |
 | read the audit verdict `study_checkpoint()` prints | at each submission |
-| put the manuscript as sent, and any response letter, in `50_documents/submitted/<date sent>/` | before each submission checkpoint |
+| put the manuscript as sent in `50_documents/submitted/<date sent>/manuscript/`, and any cover or response letter in `.../correspondence/` | before each submission checkpoint |
 | `after_submission = TRUE` | only to move a frozen study on purpose |
 | `study_restore(tag, to)` | to get the submitted state back |
 | `setup(derived_from =, from =, tag =)` | to fork a new analysis from a published one (hvtiR exploratory design, amendment of 2026-12-01) |
@@ -343,8 +355,9 @@ a fork:
    and registering command does, and which checkpoint moves the study between
    them.
 2. **The revision cycle as a worked example:** file the manuscript in
-   `50_documents/submitted/<date sent>/`, submit, read the audit, reviews
-   come back, thaw, revise, file the revision and the response letter,
+   `50_documents/submitted/<date sent>/manuscript/`, submit, read the audit,
+   reviews come back, thaw, revise, file the revised manuscript in a new
+   dated `manuscript/` and the response letter in its `correspondence/`,
    resubmit. Say why the files are hashed and not committed (D9), and what
    must not go there: supplements listing patients.
 3. **Going back:** `study_restore()` into a separate folder, and the
@@ -434,10 +447,12 @@ because the reasons are harder to recover than the choice.
     current state aside, which overwrites revision work if the copy step is
     wrong and makes the two analyses impossible to run side by side.
 15. **The submitted manuscript is checked for and hashed, never committed**
-    **(decided 2026-12-01)**. It lives in `50_documents/submitted/<date sent>/`,
-    D9 of the checkpoint design records its sha256 in the tag, and the
-    `manuscript` audit check reports a submission checkpoint with no new file
-    there. Rejected: committing the `.docx` and PDF to the study's repository,
+    **(decided 2026-12-01)**. It lives in
+    `50_documents/submitted/<date sent>/manuscript/`, with letters in a
+    sibling `correspondence/`. Every file under `submitted/` is a D9 document
+    whatever its extension, so a `.qmd` manuscript is hashed, not committed.
+    The `manuscript` audit check reports a submission checkpoint with no new
+    file in a `manuscript/` subfolder. Rejected: committing the `.docx` and PDF to the study's repository,
     which would make them recoverable from Azure DevOps but reopen the PHI
     boundary D9 closed, on each analyst's judgement of what a supplement holds;
     and a `checkpoint: include:` pattern, which cannot reach them, because the
@@ -471,12 +486,19 @@ against a study share.
   an output with no record), asserting the verdict names exactly that output
   and check, and that the checkpoint is still committed and tagged.
 - **Manuscript:** a `manuscript_submitted` checkpoint with a `.docx` in
-  `50_documents/submitted/2026-12-01/` passes `manuscript`, and
+  `50_documents/submitted/2026-12-01/manuscript/` passes `manuscript`, and
   `git ls-tree -r <tag>` does not contain it while `documents:` carries its
   sha256. With the folder empty, the verdict names `no_manuscript` and the
   checkpoint is still tagged. A `revision_submitted` with only the first
-  round's file reports `no_manuscript`; adding a second dated folder passes.
+  round's file reports `no_manuscript`; one that adds only
+  `2026-12-20/correspondence/response.docx` also reports `no_manuscript`;
+  adding `2026-12-20/manuscript/` with a new file passes.
   `abstract_submitted` and `manuscript_accepted` skip the check.
+- **`.qmd` under `submitted/`:** `manuscript.qmd` and `refs.bib` in
+  `submitted/2026-12-01/manuscript/` are absent from `git ls-tree -r <tag>`
+  and present in `documents:` with their sha256, and they satisfy
+  `manuscript`; a `paper.qmd` directly in `50_documents/` is still committed
+  and absent from `documents:`.
 - **Environment:** `CHECKPOINT.yml` carries every field in section 3.
 - **Data freeze:** in a frozen study, `update_manifest()` with a changed
   source stops and leaves `manifest.yaml`, the current parquet and `_archive/`
