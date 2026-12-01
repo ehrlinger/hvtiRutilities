@@ -3,7 +3,10 @@
 **Status:** approved, 2026-12-01. John adopted the recommendation on every
 decision under **Decisions**; each is marked **(decided)**. Amended the same
 day: a `revision_requested` thaw (decision 13) and `study_restore()` built now
-(section 4.4, decisions 8 and 14). Section 5 still needs its own design.
+(section 4.4, decisions 8 and 14). Amended again the same day: the submitted
+manuscript is checked for at each submission, by hash under D9 of the
+checkpoint design, never committed (section 2, decision 15). Section 5 still
+needs its own design.
 
 Most of this lands in `hvtiRutilities`. `hvtiR` carries the package-side guard
 and one `doctor()` line (section 4.3); its `dev/specs/README.md` points here.
@@ -140,6 +143,28 @@ Two study-wide checks join them:
 |---|---|
 | `library` | every package `renv.lock` pins is installed at the pinned version (`RemoteSha` for GitHub packages) |
 | `data_present` | every current dataset version the manifest names exists and matches its sha256 (`verify_manifest()`'s existing verdict) |
+| `manuscript` | at `manuscript_submitted` and `revision_submitted` only: the checkpoint's `documents:` lists a file under `50_documents/submitted/` (legacy `documents/submitted/`) whose sha256 is not in the previous submission checkpoint's `documents:`; reported as `no_manuscript` otherwise |
+
+#### The submitted manuscript
+
+The manuscript as sent, and on a revision the response to reviewers, goes in
+`50_documents/submitted/<date sent>/` before the checkpoint is taken, one
+folder per round. It is **never committed**. D9 of the checkpoint design
+already keeps every file in `50_documents/` other than `.qmd` and `.bib` out
+of the repository, because a submitted document or a supplement can carry
+participant-level detail that no extension rule detects, and `.docx` and
+`.pdf` are hard-denied anywhere else. What D9 does record is each file's path,
+size and sha256 in the tagged `CHECKPOINT.yml`, so the tag binds the
+submission to the exact files sent.
+
+The `manuscript` check turns that record into a habit. It asks for a file in
+`submitted/` that the previous submission checkpoint did not already record,
+so a revision taken with only the first round's manuscript in place is
+reported, not silently accepted. Like every check it records and does not
+block (decision 9). Earlier rounds stay in their dated folders: the tag holds
+their hashes, and only the share holds the files, so getting one back depends
+on the share's retention (issue #155), exactly as D9 already does for every
+document.
 
 The verdict is `verified` when every check passes, otherwise `unverified`, with
 each failing output and check listed. `study_status()` shows it on the
@@ -302,6 +327,7 @@ commands the team already runs.
 |---|---|
 | take the checkpoint at each manuscript event, which they already do | submitted, revision requested, revision submitted, accepted, published |
 | read the audit verdict `study_checkpoint()` prints | at each submission |
+| put the manuscript as sent, and any response letter, in `50_documents/submitted/<date sent>/` | before each submission checkpoint |
 | `after_submission = TRUE` | only to move a frozen study on purpose |
 | `study_restore(tag, to)` | to get the submitted state back |
 | `setup(derived_from =, from =, tag =)` | to fork a new analysis from a published one (hvtiR exploratory design, amendment of 2026-12-01) |
@@ -316,8 +342,11 @@ a fork:
 1. **A table of states:** for open, frozen and thawed, what each installing
    and registering command does, and which checkpoint moves the study between
    them.
-2. **The revision cycle as a worked example:** submit, read the audit, reviews
-   come back, thaw, revise, resubmit.
+2. **The revision cycle as a worked example:** file the manuscript in
+   `50_documents/submitted/<date sent>/`, submit, read the audit, reviews
+   come back, thaw, revise, file the revision and the response letter,
+   resubmit. Say why the files are hashed and not committed (D9), and what
+   must not go there: supplements listing patients.
 3. **Going back:** `study_restore()` into a separate folder, and the
    `renv::restore()` it prints, run on lri.
 4. **Forking from a published study,** with the ST935 clustering work as the
@@ -340,7 +369,7 @@ overriding.
 
 ## Decisions
 
-All fourteen decided 2026-12-01, each as recommended; 13 and 14, and the reversal of 8, came in the same-day amendment. The alternatives are kept
+All fifteen decided 2026-12-01, each as recommended; 13 and 14, and the reversal of 8, came in the same-day amendment, and 15 in the second. The alternatives are kept
 because the reasons are harder to recover than the choice.
 
 1. **The override is `after_submission = FALSE`** **(decided)**, the same name
@@ -404,6 +433,15 @@ because the reasons are harder to recover than the choice.
     **(decided 2026-12-01)**. Rejected: restoring in place after copying the
     current state aside, which overwrites revision work if the copy step is
     wrong and makes the two analyses impossible to run side by side.
+15. **The submitted manuscript is checked for and hashed, never committed**
+    **(decided 2026-12-01)**. It lives in `50_documents/submitted/<date sent>/`,
+    D9 of the checkpoint design records its sha256 in the tag, and the
+    `manuscript` audit check reports a submission checkpoint with no new file
+    there. Rejected: committing the `.docx` and PDF to the study's repository,
+    which would make them recoverable from Azure DevOps but reopen the PHI
+    boundary D9 closed, on each analyst's judgement of what a supplement holds;
+    and a `checkpoint: include:` pattern, which cannot reach them, because the
+    output extensions are hard-denied.
 
 ## Testing
 
@@ -432,6 +470,13 @@ against a study share.
   edited job, a changed `renv.lock`, a newer data version, an edited output,
   an output with no record), asserting the verdict names exactly that output
   and check, and that the checkpoint is still committed and tagged.
+- **Manuscript:** a `manuscript_submitted` checkpoint with a `.docx` in
+  `50_documents/submitted/2026-12-01/` passes `manuscript`, and
+  `git ls-tree -r <tag>` does not contain it while `documents:` carries its
+  sha256. With the folder empty, the verdict names `no_manuscript` and the
+  checkpoint is still tagged. A `revision_submitted` with only the first
+  round's file reports `no_manuscript`; adding a second dated folder passes.
+  `abstract_submitted` and `manuscript_accepted` skip the check.
 - **Environment:** `CHECKPOINT.yml` carries every field in section 3.
 - **Data freeze:** in a frozen study, `update_manifest()` with a changed
   source stops and leaves `manifest.yaml`, the current parquet and `_archive/`
