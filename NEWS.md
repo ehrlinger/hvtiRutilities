@@ -1,3 +1,9 @@
+# hvtiRutilities 1.5.30
+
+* New `study_checkpoint_remote()` records a study's checkpoint remote in
+  `_study.yml`, keeping its other keys. The institution layer calls it after
+  creating the study's `CORR_STUDIES` repository.
+
 # hvtiRutilities 1.5.29
 
 * `study_setup()` cleanup matches `tp.*`, `binder.summaries.doc` and
