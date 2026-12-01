@@ -161,6 +161,7 @@ reference:
   contents:
   - study_checkpoint
   - study_checkpoint_push
+  - study_checkpoint_remote
   - study_render_commit
   - study_render_record
   - study_close
