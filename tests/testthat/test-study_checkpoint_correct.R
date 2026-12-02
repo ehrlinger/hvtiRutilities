@@ -191,3 +191,91 @@ test_that("a failed replacement is resumed by the same call", {
   expect_length(corr, 1L)
   expect_equal(corr[[1]]$replaced_by, res$replacement$entry$checkpoint_id)
 })
+
+test_that("the default call on an undelivered entry withdraws and copies the tree", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  root <- make_checkpoint_study(dir)
+  repo <- .cp_repo_path(root)
+  cp <- study_checkpoint("manuscript_submitted", root = root)
+  id <- cp$entry$checkpoint_id
+  res <- suppressMessages(study_checkpoint_correct(
+    id, "it was a revision", kind = "revision_submitted", root = root
+  ))
+  expect_equal(res$route, "withdraw")
+  expect_null(res$correction)
+  expect_length(git_out(repo, c("tag", "-l", "corrected-*")), 0L)
+  rep <- res$replacement$entry
+  expect_false(identical(rep$git_commit, cp$commit))
+  # Not a descendant of the withdrawn commit.
+  anc <- suppressWarnings(system2("git", shQuote(c("-C", repo, "merge-base",
+                                                   "--is-ancestor", cp$commit,
+                                                   rep$git_commit))))
+  expect_false(identical(anc, 0L))
+  # Same files apart from CHECKPOINT.yml.
+  diff <- git_out(repo, c("diff", "--name-only", cp$commit, rep$git_commit))
+  expect_equal(diff, "CHECKPOINT.yml")
+  w <- .cp_log_find(root, id)
+  expect_equal(w$state, "withdrawn")
+  expect_equal(w$replaced_by, rep$checkpoint_id)
+  # The remote, once set, never holds the withdrawn commit.
+  bare <- make_bare_remote(dir)
+  set_study_keys(root, checkpoint = list(remote = bare))
+  study_checkpoint_push(root)
+  expect_equal(git_out(bare, c("tag", "-l")), "revision_submitted-1")
+  res2 <- suppressWarnings(system2("git", shQuote(c("-C", bare, "cat-file", "-e",
+                                                    cp$commit)),
+                                   stdout = TRUE, stderr = TRUE))
+  expect_false(is.null(attr(res2, "status")))
+})
+
+test_that("a crash after the withdrawal abandons the replacement, and a rerun finishes", {
+  skip_if_no_git()
+  local_git_env()
+  root <- make_checkpoint_study(withr::local_tempdir())
+  cp <- study_checkpoint("manuscript_submitted", root = root)
+  id <- cp$entry$checkpoint_id
+  testthat::with_mocked_bindings(
+    expect_error(suppressMessages(study_checkpoint_correct(
+      id, "it was a revision", kind = "revision_submitted", root = root
+    )), "simulated crash"),
+    .cp_rewrite_meta = function(repo, entry) stop("simulated crash")
+  )
+  w <- .cp_log_find(root, id)
+  expect_equal(w$state, "withdrawn")
+  expect_equal(.cp_log_find(root, w$replaced_by)$state, "abandoned")
+  # main is back where the withdrawal left it, with a clean working tree.
+  expect_length(git_out(.cp_repo_path(root), c("status", "--porcelain")), 0L)
+  res <- suppressMessages(study_checkpoint_correct(
+    id, "it was a revision", kind = "revision_submitted", root = root
+  ))
+  expect_equal(res$replacement$entry$supersedes, id)
+})
+
+test_that("a commit on the remote but untagged there takes the void route", {
+  skip_if_no_git()
+  local_git_env()
+  fx <- pushed_study(withr::local_tempdir())
+  log <- .cp_log_read(fx$root)
+  log[[length(log)]]$delivery$git <- "pending"
+  .cp_log_write(fx$root, log)
+  res <- suppressMessages(study_checkpoint_correct(
+    fx$id, "x", action = "void", root = fx$root
+  ))
+  expect_equal(res$route, "void")
+})
+
+test_that("an unreachable remote stops an undelivered correction with no write", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  root <- make_checkpoint_study(dir)
+  cp <- study_checkpoint("abstract_submitted", root = root)
+  set_study_keys(root, checkpoint = list(remote = file.path(dir, "missing.git")))
+  before <- readLines(.cp_log_path(root))
+  expect_error(suppressWarnings(study_checkpoint_correct(
+    cp$entry$checkpoint_id, "x", action = "void", root = root
+  )), "cannot be reached")
+  expect_equal(readLines(.cp_log_path(root)), before)
+})

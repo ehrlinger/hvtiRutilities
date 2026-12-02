@@ -128,8 +128,6 @@ study_checkpoint_correct <- function(id, reason, kind = NULL,
   }
   rid <- if (!is.null(spec)) uuid::UUIDgenerate()
   out$route <- .cp_correct_route(root, orig, caller)
-  # Task 3 only; Task 5 deletes this line.
-  if (identical(out$route, "withdraw")) stop("the withdrawal route arrives in Task 5", call. = FALSE)
   if (identical(out$route, "withdraw")) {
     extra <- if (!is.null(rid)) list(replaced_by = rid) else list()
     out$withdrawn <- .cp_withdraw_entry(root, orig, reason, held, caller, extra = extra)
@@ -377,6 +375,53 @@ print.study_checkpoint_correction <- function(x, ...) {
   )
 }
 
-.cp_correct_rebuild <- function(...) {
-  stop("the withdrawal route arrives in Task 5", call. = FALSE)
+# A reuse replacement on the withdrawal route. The withdrawn commit must never
+# reach the remote, so the replacement is a NEW commit on main built from its
+# tree, with CHECKPOINT.yml rewritten for the replacement. read-tree -u --reset
+# puts that tree in the index and working tree without moving main; the usual
+# commit-and-tag then lands it on main's tip.
+.cp_correct_rebuild <- function(root, study, orig, spec, rid, held, caller) {
+  repo <- .cp_repo_path(root)
+  tree <- .cp_git_do(repo, c("rev-parse", paste0(orig$git_commit, "^{tree}")))[1]
+  entry <- .cp_correct_entry(study, orig, spec, rid)
+  entry$tag <- .cp_tag_namer(spec$row, spec$kind, caller)(repo)
+  head_before <- .cp_head(repo)
+  .cp_log_append(root, entry)
+  done <- FALSE
+  on.exit(if (!done) {
+    # An unborn HEAD (the withdrawal removed the only commit) has nothing to
+    # reset to, so drop what read-tree staged.
+    if (is.na(head_before)) {
+      .cp_git(repo, c("rm", "-r", "-q", "-f", "--ignore-unmatch", "."))
+    } else {
+      .cp_git(repo, c("reset", "-q", "--hard", "HEAD"))
+    }
+    .cp_rollback(repo, head_before, entry$tag)
+    try(.cp_log_update(root, rid, list(state = "abandoned")), silent = TRUE)
+  }, add = TRUE)
+  .cp_git_do(repo, c("read-tree", "-u", "--reset", tree))
+  .cp_rewrite_meta(repo, entry)
+  .cp_lock_touch(held)
+  sha <- .cp_commit_tag(repo, entry$tag, .cp_tag_message(entry))
+  entry <- .cp_log_update(root, rid, list(state = "committed", git_commit = sha))
+  done <- TRUE
+  .cp_lock_touch(held)
+  .cp_deliver(root, study)
+  .cp_result(.cp_or(.cp_log_find(root, rid), entry), NULL)
+}
+
+# Rewrite the CHECKPOINT.yml in the working tree for `entry`: its own id,
+# kind, dates, supersedes, tag and seq, and committed_at now. Everything
+# describing the files (files, documents, skipped, denied, manifest_check,
+# packages) is the original's, because the files are.
+.cp_rewrite_meta <- function(repo, entry) {
+  path <- file.path(repo, "CHECKPOINT.yml")
+  meta <- yaml::read_yaml(path)
+  fresh <- entry[setdiff(names(entry), c("delivery", "git_commit", "state"))]
+  for (k in names(fresh)) meta[k] <- list(fresh[[k]])
+  meta$seq <- if (grepl("-[0-9]+$", entry$tag)) .cp_seq_of(entry$tag)
+  meta$committed_at <- .cp_utc(Sys.time())
+  meta$user <- Sys.info()[["user"]]
+  yaml::write_yaml(meta, path)
+  invisible(meta)
 }
