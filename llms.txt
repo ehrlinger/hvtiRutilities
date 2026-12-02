@@ -408,6 +408,8 @@ checksum, and record its closure
   : Push pending study checkpoints
 - [`study_checkpoint_remote()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_remote.md)
   : Record a study's checkpoint remote
+- [`study_checkpoint_withdraw()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_withdraw.md)
+  : Withdraw a checkpoint before it is delivered
 - [`study_render_commit()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_render_commit.md)
   : Commit the study's code before a render
 - [`study_render_record()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_render_record.md)
