@@ -41,8 +41,9 @@ delivery replay does. Each snapshot holds the whole study as it was, so
 no later snapshot carries anything that only the withdrawn one added.
 When the study has a remote, it is fetched first, and a commit the remote
 already holds (its \code{main} was pushed but its tag was not) cannot be taken
-back: the call stops, as it does when the remote cannot be reached or
-another tag, such as a reopening, names the same commit.
+back, even on a retry after an interrupted withdrawal: the call stops, as
+it does when the remote cannot be reached or another tag, such as a
+reopening, names the same commit.
 
 The function holds the checkpoint lock \code{.checkpoint/lock} while it runs,
 as \code{\link[=study_checkpoint]{study_checkpoint()}} does, and first settles any entry a crash left

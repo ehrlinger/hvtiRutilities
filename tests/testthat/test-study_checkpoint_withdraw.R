@@ -46,7 +46,7 @@ test_that("a withdrawn checkpoint loses its tag and is never pushed", {
   expect_true(commit_absent(bare, cp$commit))
 })
 
-test_that("withdrawing an earlier checkpoint replays later ones and their tags", {
+test_that("withdrawing an earlier checkpoint replays later ones and tags", {
   skip_if_no_git()
   local_git_env()
   dir <- withr::local_tempdir()
@@ -112,7 +112,7 @@ test_that("a commit already on the remote's main cannot be withdrawn", {
   before <- readLines(.cp_log_path(root))
   expect_error(study_checkpoint_withdraw(cp$entry$checkpoint_id, "wrong",
                                          root = root),
-               "already on the remote's main and cannot be taken back")
+               "already on the remote and cannot be taken back")
   expect_equal(readLines(.cp_log_path(root)), before)
   expect_equal(git_out(.cp_repo_path(root), c("tag", "-l")),
                "manuscript_accepted-1")
@@ -241,7 +241,7 @@ test_that("study_status counts withdrawn entries apart from pending", {
   expect_equal(cp$detail, "0 recorded; 1 withdrawn")
 })
 
-test_that("a withdrawal interrupted after the drop is never pushed and completes", {
+test_that("a withdrawal interrupted after the drop is never pushed", {
   skip_if_no_git()
   local_git_env()
   dir <- withr::local_tempdir()
@@ -262,4 +262,116 @@ test_that("a withdrawal interrupted after the drop is never pushed and completes
   study_checkpoint_push(root)
   expect_equal(git_out(bare, c("tag", "-l")), "abstract_submitted-1")
   expect_true(commit_absent(bare, wrong$commit))
+})
+
+test_that("a retry after an interrupted drop still checks the remote", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  root <- make_checkpoint_study(dir)
+  repo <- .cp_repo_path(root)
+  study_checkpoint("abstract_submitted", root = root)
+  wrong <- study_checkpoint("manuscript_accepted", root = root)
+  id <- wrong$entry$checkpoint_id
+  .cp_withdraw_drop(root, repo, wrong$commit)  # then the session died
+
+  # Another copy pushed the commit before the retry.
+  bare <- make_bare_remote(dir)
+  git_out(repo, c("push", "-q", bare,
+                  paste0(wrong$commit, ":refs/heads/main")))
+  set_study_keys(root, checkpoint = list(remote = bare))
+  before <- readLines(.cp_log_path(root))
+  expect_error(study_checkpoint_withdraw(id, "wrong", root = root),
+               "already on the remote and cannot be taken back")
+  expect_equal(readLines(.cp_log_path(root)), before)
+
+  # Only the tag reached the remote: refused too.
+  bare2 <- make_bare_remote(dir, "tags-only.git")
+  git_out(repo, c("push", "-q", bare2, "refs/tags/manuscript_accepted-1"))
+  set_study_keys(root, checkpoint = list(remote = bare2))
+  expect_error(study_checkpoint_withdraw(id, "wrong", root = root),
+               "already on the remote")
+
+  # An unreachable remote on the retry: refused, nothing written.
+  set_study_keys(root, checkpoint = list(remote = file.path(dir, "no.git")))
+  expect_error(study_checkpoint_withdraw(id, "wrong", root = root),
+               "remote cannot be reached")
+  expect_equal(readLines(.cp_log_path(root)), before)
+})
+
+test_that("a detached HEAD is refused before anything changes", {
+  skip_if_no_git()
+  local_git_env()
+  root <- make_checkpoint_study(withr::local_tempdir())
+  repo <- .cp_repo_path(root)
+  first <- study_checkpoint("abstract_submitted", root = root)
+  wrong <- study_checkpoint("manuscript_accepted", root = root)
+  git_out(repo, c("checkout", "-q", "--detach", first$commit))
+  before <- readLines(.cp_log_path(root))
+  expect_error(study_checkpoint_withdraw(wrong$entry$checkpoint_id, "x",
+                                         root = root),
+               "is not on main")
+  expect_equal(readLines(.cp_log_path(root)), before)
+  expect_true("manuscript_accepted-1" %in% git_out(repo, c("tag", "-l")))
+})
+
+test_that("a stale logged commit still finds the snapshot on main by id", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  root <- make_checkpoint_study(dir)
+  repo <- .cp_repo_path(root)
+  study_checkpoint("abstract_submitted", root = root)
+  wrong <- study_checkpoint("manuscript_accepted", root = root)
+  id <- wrong$entry$checkpoint_id
+  # An interrupted delivery replay: main holds a copy of the snapshot, the
+  # log still names the pre-replay commit.
+  tree <- git_out(repo, c("rev-parse", paste0(wrong$commit, "^{tree}")))
+  msg <- git_out(repo, c("log", "-1", "--format=%B", wrong$commit))
+  mf <- withr::local_tempfile()
+  writeLines(msg, mf)
+  copy <- git_out(repo, c("commit-tree", tree, "-p",
+                          paste0(wrong$commit, "~1"), "-F", mf))
+  git_out(repo, c("reset", "-q", "--hard", copy))
+  git_out(repo, c("tag", "-f", "-a", "manuscript_accepted-1", "-F", mf, copy))
+  suppressMessages(study_checkpoint_withdraw(id, "wrong", root = root))
+  main <- git_out(repo, c("rev-list", "main"))
+  expect_false(copy %in% main)
+  expect_false(wrong$commit %in% main)
+  bare <- make_bare_remote(dir)
+  set_study_keys(root, checkpoint = list(remote = bare))
+  study_checkpoint_push(root)
+  expect_equal(git_out(bare, c("tag", "-l")), "abstract_submitted-1")
+  expect_true(commit_absent(bare, copy))
+})
+
+test_that("the ref moves are atomic: a failed transaction moves nothing", {
+  skip_if_no_git()
+  local_git_env()
+  root <- make_checkpoint_study(withr::local_tempdir())
+  repo <- .cp_repo_path(root)
+  wrong <- study_checkpoint("manuscript_accepted", root = root)
+  study_checkpoint("abstract_submitted", root = root)
+  suppressMessages(study_close("abandoned", root = root))
+  closed_tag <- grep("^closed-", git_out(repo, c("tag", "-l")), value = TRUE)
+  refs <- function() {
+    git_out(repo, c("for-each-ref", "--format=%(refname) %(objectname)"))
+  }
+  refs_before <- refs()
+  lock <- file.path(repo, ".git", "refs", "tags", paste0(closed_tag, ".lock"))
+  file.create(lock)
+  expect_error(study_checkpoint_withdraw(wrong$entry$checkpoint_id, "x",
+                                         root = root),
+               "update-ref failed")
+  expect_equal(refs(), refs_before)
+  expect_equal(.cp_log_find(root, wrong$entry$checkpoint_id)$state,
+               "committed")
+  unlink(lock)
+  suppressMessages(study_checkpoint_withdraw(wrong$entry$checkpoint_id, "x",
+                                             root = root))
+  main <- git_out(repo, c("rev-list", "--first-parent", "main"))
+  expect_false(wrong$commit %in% main)
+  expect_true(git_out(repo, c("rev-parse", paste0(closed_tag, "^{commit}")))
+              %in% main)
+  expect_true(.cp_is_closed(root))
 })
