@@ -311,12 +311,25 @@ study_checkpoint <- function(kind, note = NULL, attributes = NULL,
   invisible(final)
 }
 
+# The tag a new checkpoint of `kind` gets: numbered kinds take the next free
+# number; an unnumbered kind is recorded once per study.
+.cp_tag_namer <- function(row, kind, caller) {
+  function(repo) {
+    if (row$numbered) return(.cp_next_tag(repo, kind))
+    if (length(.cp_tags(repo, paste0("^", kind, "$")))) {
+      stop(caller, "(): '", kind, "' is already recorded for this ",
+           "study", call. = FALSE)
+    }
+    kind
+  }
+}
+
 # Log, snapshot and deliver one checkpoint of `kind` (its vocabulary row is
 # `row`) under the lock `held`, which the caller has taken, and after the
 # caller has checked main and reconciled. Returns the study_checkpoint result.
 # study_checkpoint() and study_promote() share it.
 .cp_record <- function(root, study, row, kind, note, attributes, occurred_at,
-                       held, caller) {
+                       held, caller, extra = list()) {
   entry <- list(
     type = "checkpoint", checkpoint_id = uuid::UUIDgenerate(),
     st_id = .cp_or(study$st_id, study$provisional_id),
@@ -325,6 +338,8 @@ study_checkpoint <- function(kind, note = NULL, attributes = NULL,
     artifact = NULL, git_commit = NULL, note = note, attributes = attributes,
     tag = NULL, state = NULL, delivery = list(git = "none", st = "pending")
   )
+  # Correction and carry fields (supersedes, carried_from) and a preset id.
+  for (k in names(extra)) entry[[k]] <- extra[[k]]
 
   if (!identical(row$trigger, "manual")) {
     entry$state <- "recorded"
@@ -335,14 +350,7 @@ study_checkpoint <- function(kind, note = NULL, attributes = NULL,
     return(.cp_result(entry, NULL))
   }
 
-  tag_fn <- function(repo) {
-    if (row$numbered) return(.cp_next_tag(repo, kind))
-    if (length(.cp_tags(repo, paste0("^", kind, "$")))) {
-      stop(caller, "(): '", kind, "' is already recorded for this ",
-           "study", call. = FALSE)
-    }
-    kind
-  }
+  tag_fn <- .cp_tag_namer(row, kind, caller)
   snap <- .cp_snapshot(root, study, tag_fn, entry, caller, held)
   .cp_lock_touch(held)
   .cp_deliver(root, study)
