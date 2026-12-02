@@ -62,6 +62,8 @@
 # which .cp_reconcile_orphan() removes from main. Entries are visited newest
 # first, so orphans stacked by successive crashes peel from the top.
 .cp_reconcile <- function(root) {
+  linked <- .cp_link_corrections(.cp_log_read(root))
+  if (!identical(linked, .cp_log_read(root))) .cp_log_write(root, linked)
   log <- .cp_log_read(root)
   open <- which(vapply(log, function(e) identical(e$state, "committing"),
                        logical(1)))
@@ -85,7 +87,7 @@
       log[[i]]$git_commit <- sha
     }
   }
-  .cp_log_write(root, log)
+  .cp_log_write(root, .cp_link_corrections(log))
   invisible(log)
 }
 
