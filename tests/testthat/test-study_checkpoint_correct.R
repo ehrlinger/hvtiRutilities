@@ -279,3 +279,42 @@ test_that("an unreachable remote stops an undelivered correction with no write",
   )), "cannot be reached")
   expect_equal(readLines(.cp_log_path(root)), before)
 })
+
+test_that("study_status counts corrected and moved entries apart", {
+  skip_if_no_git()
+  local_git_env()
+  fx <- pushed_study(withr::local_tempdir())
+  recorded <- function() {
+    st <- study_status(fx$root)$checks
+    as.integer(sub(" recorded.*", "", st$detail[st$item == "checkpoints"]))
+  }
+  n_before <- recorded()
+  suppressMessages(study_checkpoint_correct(fx$id, "belongs to ST1002",
+                                            moved_to = 1002L, root = fx$root))
+  st <- study_status(fx$root)$checks
+  row <- st[st$item == "checkpoints", ]
+  expect_match(row$detail, "1 corrected")
+  expect_match(row$detail, "1 moved to ST1002")
+  expect_equal(recorded(), n_before - 1L)
+  frame <- study_checkpoint_push(fx$root)
+  expect_true(all(c("corrects", "supersedes") %in% names(frame)))
+  expect_equal(frame$corrects[frame$type == "correction"], fx$id)
+})
+
+test_that("a corrected-1 clash between two copies renumbers", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  fx <- pushed_study(dir)
+  copy <- file.path(dir, "copy")
+  dir.create(copy)
+  file.copy(list.files(fx$root, all.files = TRUE, full.names = TRUE, no.. = TRUE),
+            copy, recursive = TRUE)
+  suppressMessages(study_checkpoint_correct(fx$id, "x", action = "void",
+                                            root = copy))
+  b2 <- study_checkpoint("abstract_submitted", root = fx$root)
+  suppressMessages(study_checkpoint_correct(b2$entry$checkpoint_id, "y",
+                                            action = "void", root = fx$root))
+  expect_setequal(git_out(fx$bare, c("tag", "-l", "corrected-*")),
+                  c("corrected-1", "corrected-2"))
+})

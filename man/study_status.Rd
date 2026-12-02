@@ -49,7 +49,9 @@ directory) adds a \code{checkpoints} row: \code{"OK"} when every
 checkpoint, closure and reopening has reached the remote, or
 \code{"PENDING"} when some are saved locally and not yet pushed. Its detail
 counts the recorded events, names the last tag, and counts those not yet
-pushed or not yet in ST. Checkpoints withdrawn with
+pushed or not yet in ST. Corrected checkpoints are counted apart from
+\code{recorded}, and a checkpoint moved to another study names that ST.
+Checkpoints withdrawn with
 \code{\link[=study_checkpoint_withdraw]{study_checkpoint_withdraw()}} are counted apart, as withdrawn, and never
 as pending. A closed study then adds a \code{closure} row with
 status \code{"CLOSED"} and the outcome and date of the latest closure; see

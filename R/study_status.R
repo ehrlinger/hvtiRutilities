@@ -259,19 +259,29 @@
                       logical(1))
   n_withdrawn <- sum(withdrawn)
   log <- log[!withdrawn]
+  is_corr <- vapply(log, function(e) identical(e$type, "correction"), logical(1))
+  corrections <- log[is_corr]
+  corrected <- vapply(log, function(e) !is.null(e$corrected_by), logical(1))
+  moved <- unlist(lapply(corrections, function(e) e$moved_to))
+  shown <- log[!is_corr & !corrected]
   git_pending <- sum(vapply(log, function(e) {
     identical(e$state, "committed") && identical(e$delivery$git, "pending")
   }, logical(1)))
   st_pending <- sum(vapply(log, function(e) identical(e$delivery$st, "pending"),
                            logical(1)))
-  last <- if (length(log)) log[[length(log)]] else NULL
+  last <- if (length(shown)) shown[[length(shown)]] else NULL
   when <- .cp_or(last$occurred_at,
                  .cp_or(last$closed_at, last$reopened_at))
   detail <- paste0(
-    length(log), " recorded",
+    length(shown), " recorded",
     if (!is.null(last$tag)) paste0(" (last ", last$tag, ", ", when, ")"),
     if (git_pending) paste0("; ", git_pending, " not pushed"),
     if (st_pending) paste0("; ", st_pending, " not in ST"),
+    if (sum(corrected)) paste0("; ", sum(corrected), " corrected"),
+    if (length(moved)) {
+      tab <- table(moved)
+      paste0("; ", as.integer(tab), " moved to ST", names(tab), collapse = "")
+    },
     if (n_withdrawn) paste0("; ", n_withdrawn, " withdrawn")
   )
   rows <- .status_row("checkpoints",
@@ -329,7 +339,9 @@
 #' checkpoint, closure and reopening has reached the remote, or
 #' `"PENDING"` when some are saved locally and not yet pushed. Its detail
 #' counts the recorded events, names the last tag, and counts those not yet
-#' pushed or not yet in ST. Checkpoints withdrawn with
+#' pushed or not yet in ST. Corrected checkpoints are counted apart from
+#' `recorded`, and a checkpoint moved to another study names that ST.
+#' Checkpoints withdrawn with
 #' [study_checkpoint_withdraw()] are counted apart, as withdrawn, and never
 #' as pending. A closed study then adds a `closure` row with
 #' status `"CLOSED"` and the outcome and date of the latest closure; see

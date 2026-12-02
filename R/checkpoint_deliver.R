@@ -319,5 +319,7 @@
              git = pick(function(e) e$delivery$git),
              st = pick(function(e) e$delivery$st),
              reason = pick(function(e) e$delivery$reason),
+             corrects = pick(function(e) e$corrects),
+             supersedes = pick(function(e) e$supersedes),
              stringsAsFactors = FALSE)
 }
