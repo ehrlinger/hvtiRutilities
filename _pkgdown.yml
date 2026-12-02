@@ -163,6 +163,8 @@ reference:
   - study_checkpoint_push
   - study_checkpoint_remote
   - study_checkpoint_withdraw
+  - study_checkpoint_correct
+  - study_checkpoint_carry
   - study_render_commit
   - study_render_record
   - study_close

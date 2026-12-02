@@ -293,6 +293,7 @@ In `.cp_withdraw_plan()`:
   # only the entry's own tag goes.
   if (!.cp_owns_commit(repo, w, id)) return(NULL)
   ```
+  *Approved deviation:* the code sets `owned <- .cp_owns_commit(...)`, which is tri-state (TRUE, FALSE, or NA when unreadable); the remote probe and fetch always run; if `isFALSE(owned)` it refuses with class `hvtiRutilities_cp_published` when the entry's own tag is in `refs/remote-tags`, otherwise returns NULL; NA takes the full owned path.
 - change the two `stop(caller, "(): the commit of ", ...)` calls (already on the remote; also tagged) to `.cp_withdraw_refuse(caller, "(): the commit of ", ...)` with the same message pieces and no `call. =` argument.
 
 - [ ] **Step 4: Run the whole withdraw file**

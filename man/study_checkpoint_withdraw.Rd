@@ -69,5 +69,6 @@ if (nzchar(Sys.which("git"))) {
 }
 }
 \seealso{
-\code{\link[=study_checkpoint]{study_checkpoint()}}, \code{\link[=study_checkpoint_push]{study_checkpoint_push()}}, \code{\link[=study_status]{study_status()}}
+\code{\link[=study_checkpoint]{study_checkpoint()}}, \code{\link[=study_checkpoint_push]{study_checkpoint_push()}}, \code{\link[=study_checkpoint_correct]{study_checkpoint_correct()}},
+\code{\link[=study_status]{study_status()}}
 }

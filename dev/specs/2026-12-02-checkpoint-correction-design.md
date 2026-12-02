@@ -6,7 +6,8 @@
   to review on this PR. Not implemented. Amended 2026-12-02 after a Codex
   review of #331: on the withdrawal route, `"reuse"` copies the original's
   tree into a new commit rather than tagging the withdrawn commit (section
-  6.1).
+  6.1). Implementation plan: `2026-12-02-checkpoint-correction-plan.md`;
+  four amendments recorded there.
 - **Scope:** `study_checkpoint_correct()` and `study_checkpoint_carry()` in
   hvtiRutilities (core); Part C delivery and the folder-split procedure in
   `qhsprograms` (institution layer).
@@ -107,6 +108,11 @@ study_checkpoint_correct(
 **Refused**, before anything is written: closure and reopening entries
 (section 10, item 6), entries that are `abandoned`, `withdrawn` or already
 corrected (`corrected_by` set), and correction entries themselves.
+
+**Resume exception:** an entry that is corrected or withdrawn, carries
+`replaced_by`, and whose replacement is missing or `abandoned` is not
+refused. Calling `study_checkpoint_correct()` again with the same arguments
+records the replacement only.
 
 ### 3.2 `study_checkpoint_carry()`
 
@@ -209,9 +215,12 @@ same all-or-nothing rule as §6.1 of the checkpoint design:
 2. Generate `correction_id`, and for a replacement its `checkpoint_id`.
    Append the correction entry, and the replacement entry if there is one,
    with `state: committing`, in one atomic log write.
-3. Write the replacement snapshot or tag, then the `corrected-<n>` tag.
-4. Mark both `committed` and set `corrected_by` on the original, in one log
-   write.
+3. Write the `corrected-<n>` tag and commit the correction, then record the
+   replacement as its own transaction. A crash in between leaves the original
+   voided with no replacement, which is safe: there are never two live
+   records.
+4. Mark each `committed` as its transaction completes, and set `corrected_by`
+   on the original with the correction.
 5. Deliver, as any other entry.
 
 Reconciliation extends to the new type. A `committing` correction whose
@@ -220,6 +229,11 @@ Reconciliation extends to the new type. A `committing` correction whose
 correction is never delivered, so `supersedes` never points at a record that
 was not voided.
 
+A committed correction always leaves its original with `corrected_by` set
+(and `delivery.st: withdrawn` when the correction's is), even after a crash
+between the tag and the log write: reconciliation links them. A crashed
+replacement is resumed as section 3.1 says.
+
 ## 6. Routing and how it fits with withdrawal
 
 `study_checkpoint_correct()` chooses the route from the entry and the remote,
@@ -227,7 +241,7 @@ after a fetch:
 
 | Entry's state | Route |
 |---|---|
-| git and ST not delivered, and the remote does not hold its commit (or there is no remote) | **withdraw** (#330): commit off `main`, local tag deleted, `state: withdrawn`. The replacement, if any, is then recorded as a checkpoint with `supersedes`: a fresh snapshot for `"new"`, and for `"reuse"` a new commit built from the withdrawn commit's tree (section 6.1). No `corrected-<n>` tag, since nothing is left to mark. |
+| git and ST not delivered, and the remote does not hold its commit (or there is no remote) | **withdraw** (#330): commit off `main`, local tag deleted, `state: withdrawn`; records `replaced_by` on the withdrawn entry; no correction entry. The replacement, if any, is then recorded as a checkpoint with `supersedes`: a fresh snapshot for `"new"`, and for `"reuse"` a new commit built from the withdrawn commit's tree (section 6.1). No `corrected-<n>` tag, since nothing is left to mark. |
 | delivered to git or ST, or the remote holds the commit, or another tag names it | **void** (C1): `corrected-<n>` tag and a correction entry |
 | remote unreachable, and the entry is not known to be delivered | **stop**, as withdraw stops: the call cannot tell whether the commit is already out |
 
@@ -254,9 +268,9 @@ pushed. Instead:
 The replacement then has the content the user chose to reuse, on `main`,
 with no path back to the withdrawn commit. A crash between steps 2 and 4
 leaves the original withdrawn and the replacement `committing`, which
-reconciliation marks `abandoned`. The original cannot be corrected again
-(it is withdrawn), so the message says to record the right checkpoint with
-`study_checkpoint()`.
+reconciliation marks `abandoned`. The original is withdrawn and carries
+`replaced_by`, so calling `study_checkpoint_correct()` again with the same
+arguments records the replacement only (section 3.1, resume exception).
 
 ### 6.2 Changes to `study_checkpoint_withdraw()`
 

@@ -38,7 +38,8 @@
 #' @param root Character. Study root. Defaults to the study that contains the
 #'   working directory.
 #' @return The withdrawn outbox entry, as a list, invisibly.
-#' @seealso [study_checkpoint()], [study_checkpoint_push()], [study_status()]
+#' @seealso [study_checkpoint()], [study_checkpoint_push()], [study_checkpoint_correct()],
+#'   [study_status()]
 #' @export
 #' @examples
 #' \donttest{
