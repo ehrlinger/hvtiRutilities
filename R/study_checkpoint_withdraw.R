@@ -77,25 +77,53 @@ study_checkpoint_withdraw <- function(id, reason, root = study_root()) {
     stop(caller, "(): no outbox entry with checkpoint_id ", id, call. = FALSE)
   }
   .cp_withdraw_check(entry, id, caller)
-  repo <- .cp_repo_path(root)
   # The commit comes off main before the log says withdrawn. Interrupted
   # before main moves, nothing changed and a retry starts over. Interrupted
   # after, the entry still reads pending, but its commit is off main, so
   # delivery stops at the not-on-main backstop rather than push it, and a
   # retry finds nothing left to drop and completes.
-  target <- .cp_withdraw_plan(root, repo, entry, caller)
-  if (!is.null(target)) .cp_withdraw_drop(root, repo, target)
-  .cp_lock_touch(held)
-  entry <- .cp_log_update(root, id, list(
-    state = "withdrawn",
-    delivery = list(git = "withdrawn", st = "withdrawn", reason = reason),
-    withdrawn_at = .cp_utc(Sys.time())
-  ))
-  .cp_lock_touch(held)
-  .cp_withdraw_tag(repo, entry, caller)
+  entry <- .cp_withdraw_entry(root, entry, reason, held, caller)
   .hvti_inform("Withdrew ", .cp_or(entry$tag, entry$kind), " (", id,
                "); it will not be delivered.")
   invisible(entry)
+}
+
+# A refusal because the commit is already out (on the remote, or named by
+# another tag). study_checkpoint_correct() catches this class and takes the
+# void route instead; study_checkpoint_withdraw() lets it stop the call.
+.cp_withdraw_refuse <- function(...) {
+  stop(structure(class = c("hvtiRutilities_cp_published", "error", "condition"),
+                 list(message = paste0(...), call = NULL)))
+}
+
+# TRUE when `commit`'s CHECKPOINT.yml names checkpoint `id`: the entry made
+# that snapshot. A reuse replacement tags a commit it does not own.
+.cp_owns_commit <- function(repo, commit, id) {
+  res <- .cp_git(repo, c("show", paste0(commit, ":CHECKPOINT.yml")))
+  if (!res$ok) return(FALSE)
+  meta <- tryCatch(yaml::yaml.load(paste(res$out, collapse = "\n")),
+                   error = function(e) NULL)
+  identical(meta$checkpoint_id, id)
+}
+
+# Everything a withdrawal does once the entry is known to be withdrawable.
+# `extra` adds fields to the withdrawn entry (replaced_by, from a correction).
+.cp_withdraw_entry <- function(root, entry, reason, held, caller,
+                               extra = list()) {
+  repo <- .cp_repo_path(root)
+  id <- entry$checkpoint_id
+  # The commit comes off main before the log says withdrawn (see #330).
+  target <- .cp_withdraw_plan(root, repo, entry, caller)
+  if (!is.null(target)) .cp_withdraw_drop(root, repo, target)
+  .cp_lock_touch(held)
+  entry <- .cp_log_update(root, id, c(list(
+    state = "withdrawn",
+    delivery = list(git = "withdrawn", st = "withdrawn", reason = reason),
+    withdrawn_at = .cp_utc(Sys.time())
+  ), extra))
+  .cp_lock_touch(held)
+  .cp_withdraw_tag(repo, entry, caller)
+  entry
 }
 
 # Stop unless `entry` is a checkpoint that may still be withdrawn: committed
@@ -162,6 +190,9 @@ study_checkpoint_withdraw <- function(id, reason, root = study_root()) {
   w <- entry$git_commit
   if (is.null(w) || !.cp_has_repo(repo)) return(NULL)
   id <- entry$checkpoint_id
+  # A commit this entry does not own (a reuse replacement's) stays on main:
+  # only the entry's own tag goes.
+  if (!.cp_owns_commit(repo, w, id)) return(NULL)
   anc <- function(a, b) {
     .cp_git(repo, c("merge-base", "--is-ancestor", a, b))$ok
   }
@@ -201,18 +232,18 @@ study_checkpoint_withdraw <- function(id, reason, root = study_root()) {
           (remote_tags$ok && any(nzchar(remote_tags$out))) ||
           any(vapply(delivered, function(e) anc(cm, e$git_commit),
                      logical(1)))) {
-      stop(caller, "(): the commit of ", .cp_or(entry$tag, w), " (", cm,
-           ") is already on the remote and cannot be taken back",
-           call. = FALSE)
+      .cp_withdraw_refuse(caller, "(): the commit of ", .cp_or(entry$tag, w),
+                          " (", cm, ") is already on the remote and cannot ",
+                          "be taken back")
     }
   }
   if (!length(hits)) return(NULL)
   own <- .cp_withdraw_own_tags(repo, id)
   others <- setdiff(.cp_git_do(repo, c("tag", "--points-at", hits)), own)
   if (length(others)) {
-    stop(caller, "(): the commit of ", .cp_or(entry$tag, w), " is also ",
-         "tagged ", paste(others, collapse = ", "), "; it cannot be taken ",
-         "off main", call. = FALSE)
+    .cp_withdraw_refuse(caller, "(): the commit of ", .cp_or(entry$tag, w),
+                        " is also tagged ", paste(others, collapse = ", "),
+                        "; it cannot be taken off main")
   }
   hits
 }
