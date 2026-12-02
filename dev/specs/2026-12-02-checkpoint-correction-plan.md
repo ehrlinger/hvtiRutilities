@@ -29,7 +29,8 @@ Task 8 writes these into the spec, so spec and code agree:
 
 1. **Order on the void route** (spec §5.1 step 3): the `corrected-<n>` tag is written **before** the replacement, and each is its own committing transaction. A crash in between leaves the original voided with no replacement, which is safe (never two live records), rather than a live replacement whose original is not voided.
 2. **Resume** (spec §3.1 refusals, §6.1 last paragraph): an entry that is corrected or withdrawn, carries `replaced_by`, and whose replacement is missing or `abandoned`, is not refused. Calling `study_checkpoint_correct()` again with the same arguments records the replacement only. This replaces "record the right checkpoint with `study_checkpoint()`".
-3. **Withdrawal route records `replaced_by`** on the withdrawn entry (needed by the resume rule), and writes no correction entry (the withdrawn entry's `delivery.reason` is the trail).
+3. **Withdrawal route records `replaced_by` and `moved_to`** on the withdrawn entry (`replaced_by` is needed by the resume rule, `moved_to` by `study_checkpoint_carry()`), and writes no correction entry (the withdrawn entry's `delivery.reason` is the trail). `study_checkpoint_carry()` accepts either a committed correction with `moved_to` equal to its ST, or the original itself withdrawn with that `moved_to`. A checkpoint filed in the wrong study before it had a remote, the ST1319 case, takes the second form.
+5. **Tag-only withdrawal checks the remote.** A withdrawal of an entry that does not own its commit (a `"reuse"` replacement) deletes only the entry's own tag, but first checks the remote exactly as an owning withdrawal does: an unreachable remote stops the call, and an own tag already on the remote is refused as published. Without the check, a replacement whose tag push succeeded but whose log write was lost (still `pending`) would be marked withdrawn while the remote keeps its tag.
 4. **Reconcile links corrections**: a committed correction always leaves its original with `corrected_by` set (and `delivery.st: withdrawn` when the correction's is), even after a crash between the tag and the log write.
 
 ## File structure
@@ -227,7 +228,53 @@ test_that("withdrawing an entry that shares another's commit deletes only its ta
   expect_true(.cp_owns_commit(repo, cp$commit, cp$entry$checkpoint_id))
   expect_false(.cp_owns_commit(repo, cp$commit, "shared-2"))
 })
+
+# A shared-commit entry on a study with a remote: the original is delivered,
+# the second entry's tag is on the remote, and its log still says pending (the
+# push succeeded, the log write after it was lost).
+shared_pushed <- function(dir) {
+  root <- make_checkpoint_study(dir)
+  bare <- make_bare_remote(dir)
+  set_study_keys(root, checkpoint = list(remote = bare))
+  cp <- study_checkpoint("manuscript_submitted", root = root)
+  repo <- .cp_repo_path(root)
+  e2 <- list(type = "checkpoint", checkpoint_id = "shared-2", st_id = 1267L,
+             kind = "revision_submitted", git_commit = cp$commit,
+             tag = "revision_submitted-1", state = "committed",
+             delivery = list(git = "pending", st = "pending"))
+  .cp_log_append(root, e2)
+  .cp_tag_commit(repo, "revision_submitted-1", .cp_tag_message(e2), cp$commit)
+  git_out(repo, c("push", "-q", bare, "refs/tags/revision_submitted-1"))
+  list(root = root, repo = repo, bare = bare)
+}
+
+test_that("a shared-commit entry whose tag is on the remote is refused", {
+  skip_if_no_git()
+  local_git_env()
+  fx <- shared_pushed(withr::local_tempdir())
+  before <- readLines(.cp_log_path(fx$root))
+  expect_error(study_checkpoint_withdraw("shared-2", "wrong", root = fx$root),
+               "revision_submitted-1 is already on the remote",
+               class = "hvtiRutilities_cp_published")
+  expect_equal(readLines(.cp_log_path(fx$root)), before)
+  expect_true("revision_submitted-1" %in% git_out(fx$repo, c("tag", "-l")))
+})
+
+test_that("a shared-commit withdrawal stops when the remote cannot be reached", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  fx <- shared_pushed(dir)
+  set_study_keys(fx$root, checkpoint = list(remote = file.path(dir, "none.git")))
+  before <- readLines(.cp_log_path(fx$root))
+  expect_error(study_checkpoint_withdraw("shared-2", "wrong", root = fx$root),
+               "remote cannot be reached")
+  expect_equal(readLines(.cp_log_path(fx$root)), before)
+  expect_true("revision_submitted-1" %in% git_out(fx$repo, c("tag", "-l")))
+})
 ```
+
+Prove the remote check by mutation before Step 5: move the `.cp_owns_commit()` block above the `if (!is.null(remote))` probe and both tests above must fail (the first withdraws, the second never reaches the probe); move it back.
 
 - [ ] **Step 2: Run to verify they fail**
 
@@ -287,12 +334,24 @@ In `study_checkpoint_withdraw()`, replace everything from `repo <- .cp_repo_path
 keeping the `.hvti_inform()` and `invisible(entry)` lines.
 
 In `.cp_withdraw_plan()`:
-- directly after `id <- entry$checkpoint_id`, add
+- directly after the `if (!is.null(remote)) { ... }` block (the probe and fetch), and before `origin <- ...`, add
   ```r
   # A commit this entry does not own (a reuse replacement's) stays on main:
-  # only the entry's own tag goes.
-  if (!.cp_owns_commit(repo, w, id)) return(NULL)
+  # only the entry's own tag goes, and only if the remote does not have it.
+  # This sits after the probe, so an unreachable remote has already stopped.
+  if (!.cp_owns_commit(repo, w, id)) {
+    own <- unique(c(entry$tag, .cp_withdraw_own_tags(repo, id)))
+    out <- own[!is.na(vapply(paste0("refs/remote-tags/", own),
+                             function(r) .cp_commit_of(repo, r),
+                             character(1)))]
+    if (length(out)) {
+      .cp_withdraw_refuse(caller, "(): ", paste(out, collapse = ", "),
+                          " is already on the remote and cannot be taken back")
+    }
+    return(NULL)
+  }
   ```
+  It must not go before the probe: the shared commit is on the remote through the original's delivery, so the loop below would refuse it, but the replacement's own tag can be on the remote too (pushed, with the log write lost), and only the remote can say so.
 - change the two `stop(caller, "(): the commit of ", ...)` calls (already on the remote; also tagged) to `.cp_withdraw_refuse(caller, "(): the commit of ", ...)` with the same message pieces and no `call. =` argument.
 
 - [ ] **Step 4: Run the whole withdraw file**
@@ -591,7 +650,10 @@ study_checkpoint_correct <- function(id, reason, kind = NULL,
   if (identical(out$route, "withdraw")) {
     out$withdrawn <- .cp_withdraw_entry(
       root, orig, reason, held, caller,
-      extra = if (!is.null(rid)) list(replaced_by = rid) else list())
+      # moved_to rides on the withdrawn entry: there is no correction entry
+      # on this route, and study_checkpoint_carry() reads it from here.
+      extra = c(if (!is.null(rid)) list(replaced_by = rid),
+                if (!is.null(moved_to)) list(moved_to = moved_to)))
     orig <- out$withdrawn
   } else {
     out$correction <- .cp_correct_void(root, study, orig, reason, action,
@@ -1152,7 +1214,7 @@ git commit -m "feat: correcting an undelivered checkpoint withdraws it; reuse co
 - Test: `tests/testthat/test-study_checkpoint_carry.R`
 
 **Interfaces:**
-- Consumes: Task 1 (`.cp_record(..., extra)`), Task 3 (correction entries with `moved_to`).
+- Consumes: Task 1 (`.cp_record(..., extra)`), Task 3 (correction entries with `moved_to`), Task 5 (withdrawn entries with `moved_to`).
 - Produces: `study_checkpoint_carry(from, id, occurred_at = NULL, note = NULL, attributes = NULL, root = study_root())` returning a `study_checkpoint` result invisibly.
 
 - [ ] **Step 1: Write the failing tests**
@@ -1213,7 +1275,43 @@ test_that("carrying needs a correction with moved_to equal to this ST", {
                "has not been corrected with moved_to = 1002")
   expect_error(study_checkpoint_carry(fx$b, id, root = fx$b), "is this study")
 })
+
+# The ST1319 case: the origin has no remote yet, so the correction takes the
+# withdrawal route, writes no correction entry, and moved_to rides on the
+# withdrawn original.
+test_that("a checkpoint withdrawn with moved_to, before any remote, is carried", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  a <- file.path(dir, "a"); b <- file.path(dir, "b")
+  study_setup(a, "Origin", 1001L, renv = FALSE)
+  study_setup(b, "Destination", 1002L, renv = FALSE)
+  plant_files(a, "30_analyses/fit.R")
+  plant_files(b, "30_analyses/cluster.R")
+  cp <- study_checkpoint("manuscript_accepted", occurred_at = "2026-11-30",
+                         root = a)
+  id <- cp$entry$checkpoint_id
+  res <- suppressMessages(study_checkpoint_correct(id, "belongs to ST1002",
+                                                   moved_to = 1002L, root = a))
+  expect_equal(res$route, "withdraw")
+  expect_null(res$correction)
+  w <- .cp_log_find(a, id)
+  expect_equal(w$state, "withdrawn")
+  expect_equal(w$moved_to, 1002L)
+  e <- suppressMessages(study_checkpoint_carry(a, id, root = b))$entry
+  expect_equal(e$supersedes, id)
+  expect_equal(e$occurred_at, "2026-11-30")
+  expect_equal(e$carried_from$st_id, 1001L)
+  expect_equal(e$carried_from$checkpoint_id, id)
+  # The withdrawn commit and tag are gone; the pointer names neither.
+  expect_null(e$carried_from$git_commit)
+  expect_null(e$carried_from$tag)
+  expect_null(e$carried_from$repository)
+  expect_error(study_checkpoint_carry(a, id, root = b), "already carried")
+})
 ```
+
+Prove it by mutation: drop the `moved_to` element from `extra` in `study_checkpoint_correct()`'s withdrawal branch and this test must fail at `w$moved_to`; restore it.
 
 - [ ] **Step 2: Run to verify they fail**
 
@@ -1292,12 +1390,17 @@ study_checkpoint_carry <- function(from, id, occurred_at = NULL, note = NULL,
   .cp_check_main(root, caller)
   .cp_reconcile(root)
   study <- .cp_study(root, caller)
+  to_here <- function(e) {
+    identical(as.integer(.cp_or(e$moved_to, NA)), study$st_id)
+  }
+  # Moved by the void route (a correction entry) or by the withdrawal route
+  # (the original itself, withdrawn, carries moved_to).
+  withdrawn <- identical(src$state, "withdrawn")
   moved <- Filter(function(e) {
     identical(e$type, "correction") && identical(e$corrects, id) &&
-      .cp_or(e$state, "") %in% c("committed", "recorded") &&
-      identical(as.integer(.cp_or(e$moved_to, NA)), study$st_id)
+      .cp_or(e$state, "") %in% c("committed", "recorded") && to_here(e)
   }, .cp_log_read(from))
-  if (!length(moved)) {
+  if (!length(moved) && !(withdrawn && to_here(src))) {
     stop(caller, "(): ", id, " in ", from, " has not been corrected with ",
          "moved_to = ", study$st_id, "; run study_checkpoint_correct(id, ",
          "reason, moved_to = ", study$st_id, ") there first", call. = FALSE)
@@ -1314,7 +1417,10 @@ study_checkpoint_carry <- function(from, id, occurred_at = NULL, note = NULL,
   carried_from <- list(
     st_id = src$st_id, checkpoint_id = id,
     repository = if (!is.null(remote)) sub("\\.git$", "", basename(remote)),
-    git_commit = src$git_commit, tag = src$tag
+    # A withdrawn original's commit was taken off main and never pushed, and
+    # its tag was deleted: point at neither.
+    git_commit = if (!withdrawn) src$git_commit,
+    tag = if (!withdrawn) src$tag
   )
   row <- .cp_kind_check(.cp_kinds(root), src$kind, caller)
   .cp_sync(root, study)
@@ -1376,6 +1482,20 @@ test_that("study_status counts corrected and moved entries apart", {
   frame <- study_checkpoint_push(fx$root)
   expect_true(all(c("corrects", "supersedes") %in% names(frame)))
   expect_equal(frame$corrects[frame$type == "correction"], fx$id)
+})
+
+test_that("study_status counts a checkpoint moved by withdrawal", {
+  skip_if_no_git()
+  local_git_env()
+  root <- make_checkpoint_study(withr::local_tempdir())
+  cp <- study_checkpoint("manuscript_accepted", root = root)
+  suppressMessages(study_checkpoint_correct(cp$entry$checkpoint_id,
+                                            "belongs to ST1002",
+                                            moved_to = 1002L, root = root))
+  st <- study_status(root)
+  row <- st[st$item == "checkpoints", ]
+  expect_match(row$detail, "1 moved to ST1002")
+  expect_match(row$detail, "1 withdrawn")
 })
 
 test_that("a corrected-1 clash between two copies renumbers", {
@@ -1450,13 +1570,15 @@ Expected: the status and frame tests FAIL; the renumber and split tests may alre
 
 - [ ] **Step 3: Implement**
 
-In `.status_checkpoints()`, after the withdrawn filter (`log <- log[!withdrawn]`), add:
+In `.status_checkpoints()`, change the withdrawn filter to keep the withdrawn entries (`gone <- log[withdrawn]; log <- log[!withdrawn]`), then add:
 
 ```r
   is_corr <- vapply(log, function(e) identical(e$type, "correction"), logical(1))
   corrections <- log[is_corr]
   corrected <- vapply(log, function(e) !is.null(e$corrected_by), logical(1))
-  moved <- unlist(lapply(corrections, function(e) e$moved_to))
+  # Moved by a correction (void route) or by a withdrawal (withdrawal route).
+  moved <- c(unlist(lapply(corrections, function(e) e$moved_to)),
+             unlist(lapply(gone, function(e) e$moved_to)))
   shown <- log[!is_corr & !corrected]
 ```
 
