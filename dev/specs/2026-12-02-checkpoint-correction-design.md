@@ -3,7 +3,10 @@
 - **Date:** 2026-12-02
 - **Status:** design. John took the recommended option on all six decisions
   under section 2, each marked **(decided)**. The rest of the design is open
-  to review on this PR. Not implemented.
+  to review on this PR. Not implemented. Amended 2026-12-02 after a Codex
+  review of #331: on the withdrawal route, `"reuse"` copies the original's
+  tree into a new commit rather than tagging the withdrawn commit (section
+  6.1).
 - **Scope:** `study_checkpoint_correct()` and `study_checkpoint_carry()` in
   hvtiRutilities (core); Part C delivery and the folder-split procedure in
   `qhsprograms` (institution layer).
@@ -83,8 +86,11 @@ study_checkpoint_correct(
   `occurred_at`, `note` and `attributes`, and the arguments given override
   them. It is an error if nothing changes: no override differs and
   `snapshot = "reuse"`.
-- `snapshot = "reuse"` tags the **original commit** for the replacement: the
-  tree was right, only the metadata was wrong. `snapshot = "new"` takes a
+- `snapshot = "reuse"` keeps the **original's tree**: the tree was right,
+  only the metadata was wrong. On the void route it tags the original commit
+  itself. On the withdrawal route that commit comes off `main` and must never
+  reach the remote, so the tree is copied into a new commit instead (section
+  6.1). `snapshot = "new"` takes a
   fresh snapshot of the study as it is now. Its `committed_at` shows when it
   was taken and `occurred_at` keeps the event's date. A state that is gone
   cannot be recovered; the fresh snapshot is the best evidence there is now,
@@ -221,15 +227,42 @@ after a fetch:
 
 | Entry's state | Route |
 |---|---|
-| git and ST not delivered, and the remote does not hold its commit (or there is no remote) | **withdraw** (#330): commit off `main`, local tag deleted, `state: withdrawn`. The replacement, if any, is then recorded as a normal checkpoint with `supersedes`. No `corrected-<n>` tag, since nothing is left to mark. |
+| git and ST not delivered, and the remote does not hold its commit (or there is no remote) | **withdraw** (#330): commit off `main`, local tag deleted, `state: withdrawn`. The replacement, if any, is then recorded as a checkpoint with `supersedes`: a fresh snapshot for `"new"`, and for `"reuse"` a new commit built from the withdrawn commit's tree (section 6.1). No `corrected-<n>` tag, since nothing is left to mark. |
 | delivered to git or ST, or the remote holds the commit, or another tag names it | **void** (C1): `corrected-<n>` tag and a correction entry |
 | remote unreachable, and the entry is not known to be delivered | **stop**, as withdraw stops: the call cannot tell whether the commit is already out |
 
 The route the function uses is printed, so the user sees which one happened.
 
-**Changes to `study_checkpoint_withdraw()`** that this design needs:
+### 6.1 `"reuse"` on the withdrawal route
 
-- A replacement with `snapshot = "reuse"` shares its commit with the original.
+The withdrawn commit must stay off the remote (decided for #330: after a
+withdrawal and a later push, the remote does not hold it). So a replacement
+there never names that commit, and it is never an ancestor of anything
+pushed. Instead:
+
+1. Before withdrawing, read the original commit's tree id
+   (`git rev-parse <commit>^{tree}`). The object stays in the clone; the
+   withdrawal only moves `main`.
+2. Withdraw, as #330 does.
+3. Build the replacement's tree from that tree with `CHECKPOINT.yml`
+   rewritten for the replacement: its own `checkpoint_id`, kind, dates,
+   `supersedes`, and `committed_at` now. Every other file is the original's,
+   byte for byte, so the `files:` hashes are unchanged.
+4. Commit it on the current tip of `main` (`git commit-tree`, as a replay
+   does) and tag it under the normal naming.
+
+The replacement then has the content the user chose to reuse, on `main`,
+with no path back to the withdrawn commit. A crash between steps 2 and 4
+leaves the original withdrawn and the replacement `committing`, which
+reconciliation marks `abandoned`. The original cannot be corrected again
+(it is withdrawn), so the message says to record the right checkpoint with
+`study_checkpoint()`.
+
+### 6.2 Changes to `study_checkpoint_withdraw()`
+
+What this design needs from it:
+
+- A replacement made with `snapshot = "reuse"` on the **void** route shares its commit with the original.
   Withdrawing that replacement while it is undelivered must delete **only its
   tag**: the commit belongs to the original, which is already on `main`. Today
   `.cp_withdraw_plan()` stops when another tag names the commit. It should
@@ -360,6 +393,7 @@ Core, testthat edition 3, with a local bare repository as the remote, as in
 | New snapshot | `snapshot = "new"`: a new commit whose `CHECKPOINT.yml` carries `supersedes`; `occurred_at` is the given or original date. |
 | Void only | `action = "void"`: a correction with `replaced_by: null`, and no replacement entry. |
 | Withdraw route | Undelivered, remote lacks the commit: routes to withdrawal; no `corrected-*` tag; a replacement is recorded with `supersedes`; after a later push the withdrawn commit is not on the remote. |
+| Withdraw route, default call | `study_checkpoint_correct(id, reason, kind = ...)` with the default `snapshot = "reuse"` on an undelivered entry: the replacement's commit is on `main`, is not the withdrawn commit and does not descend from it; its tree equals the withdrawn tree apart from `CHECKPOINT.yml`; after a push the remote holds the replacement and not the withdrawn commit. A crash forced after the withdrawal leaves the replacement `abandoned`. |
 | Partial delivery | Git delivered, ST pending: void route; the original's and the correction's `delivery.st` are `withdrawn`; the replacement's is `pending`. |
 | Commit on remote, tag not | Void route, not withdraw. |
 | Unreachable remote | An undelivered entry stops with no write; a delivered one corrects locally and stays `git: pending`. |
