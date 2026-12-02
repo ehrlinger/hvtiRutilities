@@ -125,3 +125,72 @@ test_that("reconcile links a committed correction whose log write was lost", {
   expect_equal(out[[1]]$corrected_by, "c1")
   expect_equal(out[[1]]$delivery$st, "withdrawn")
 })
+
+test_that("a wrong kind is replaced on the same commit (void route, reuse)", {
+  skip_if_no_git()
+  local_git_env()
+  fx <- pushed_study(withr::local_tempdir(), kind = "manuscript_submitted")
+  res <- suppressMessages(
+    study_checkpoint_correct(fx$id, "it was a revision", kind = "revision_submitted", root = fx$root)
+  )
+  rep <- res$replacement$entry
+  expect_equal(rep$kind, "revision_submitted")
+  expect_equal(rep$supersedes, fx$id)
+  expect_equal(rep$git_commit, fx$cp$commit)
+  expect_equal(git_out(fx$repo, c("rev-parse", "HEAD")), fx$cp$commit)
+  expect_setequal(git_out(fx$bare, c("tag", "--points-at", fx$cp$commit)),
+                  c("manuscript_submitted-1", "corrected-1", "revision_submitted-1"))
+  expect_equal(res$correction$replaced_by, rep$checkpoint_id)
+})
+
+test_that("a wrong snapshot is replaced by a fresh one", {
+  skip_if_no_git()
+  local_git_env()
+  fx <- pushed_study(withr::local_tempdir())
+  plant_files(fx$root, "30_analyses/final.R")
+  res <- suppressMessages(
+    study_checkpoint_correct(fx$id, "taken before the final edits", snapshot = "new", root = fx$root)
+  )
+  rep <- res$replacement$entry
+  expect_false(identical(rep$git_commit, fx$cp$commit))
+  expect_equal(rep$occurred_at, .cp_log_find(fx$root, fx$id)$occurred_at)
+  files <- git_out(fx$repo, c("ls-tree", "-r", "--name-only", rep$git_commit))
+  expect_true("30_analyses/final.R" %in% files)
+  shown <- git_out(fx$repo, c("show", paste0(rep$git_commit, ":CHECKPOINT.yml")))
+  meta <- yaml::yaml.load(paste(shown, collapse = "\n"))
+  expect_equal(meta$supersedes, fx$id)
+})
+
+test_that("a correction that changes nothing is refused", {
+  skip_if_no_git()
+  local_git_env()
+  fx <- pushed_study(withr::local_tempdir())
+  expect_error(study_checkpoint_correct(fx$id, "x", root = fx$root),
+               "nothing to correct")
+})
+
+test_that("a failed replacement is resumed by the same call", {
+  skip_if_no_git()
+  local_git_env()
+  fx <- pushed_study(withr::local_tempdir(), kind = "manuscript_submitted")
+  real <- .cp_tag_commit
+  crash <- function(repo, tag, message, commit) {
+    if (startsWith(tag, "revision_submitted")) stop("simulated crash")
+    real(repo, tag, message, commit)
+  }
+  attempt <- function() {
+    suppressMessages(
+      study_checkpoint_correct(fx$id, "it was a revision", kind = "revision_submitted", root = fx$root)
+    )
+  }
+  testthat::with_mocked_bindings(expect_error(attempt(), "simulated crash"), .cp_tag_commit = crash)
+  first <- .cp_log_find(fx$root, .cp_log_find(fx$root, fx$id)$corrected_by)
+  expect_equal(.cp_log_find(fx$root, first$replaced_by)$state, "abandoned")
+  res <- suppressMessages(
+    study_checkpoint_correct(fx$id, "it was a revision", kind = "revision_submitted", root = fx$root)
+  )
+  expect_equal(res$replacement$entry$supersedes, fx$id)
+  corr <- Filter(function(e) identical(e$type, "correction"), .cp_log_read(fx$root))
+  expect_length(corr, 1L)
+  expect_equal(corr[[1]]$replaced_by, res$replacement$entry$checkpoint_id)
+})

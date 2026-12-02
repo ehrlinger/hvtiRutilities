@@ -301,5 +301,82 @@ print.study_checkpoint_correction <- function(x, ...) {
   log
 }
 
-.cp_correct_spec <- function(...) stop("replacements arrive in Task 4", call. = FALSE)
-.cp_correct_replace <- function(...) stop("replacements arrive in Task 4", call. = FALSE)
+# The replacement's fields: the original's, overridden by what was given.
+.cp_correct_spec <- function(root, orig, kind, occurred_at, note, attributes,
+                             snapshot, caller) {
+  spec <- list(
+    kind = .cp_or(kind, orig$kind),
+    occurred_at = if (is.null(occurred_at)) orig$occurred_at else
+      .cp_date(occurred_at, paste0(caller, "(): `occurred_at`")),
+    note = .cp_or(note, orig$note),
+    attributes = .cp_or(attributes, orig$attributes),
+    snapshot = snapshot
+  )
+  spec$row <- .cp_kind_check(.cp_kinds(root), spec$kind, caller)
+  same <- identical(spec$kind, orig$kind) &&
+    identical(spec$occurred_at, orig$occurred_at) &&
+    identical(spec$note, orig$note) &&
+    identical(spec$attributes, orig$attributes)
+  if (same && identical(snapshot, "reuse")) {
+    stop(caller, "(): nothing to correct: give a changed kind, occurred_at, ",
+         "note or attributes, or snapshot = \"new\"", call. = FALSE)
+  }
+  if (identical(spec$row$trigger, "manual") && identical(snapshot, "reuse") &&
+        is.null(orig$git_commit)) {
+    stop(caller, "(): the original has no snapshot to reuse; use ",
+         "snapshot = \"new\"", call. = FALSE)
+  }
+  spec
+}
+
+# Record the replacement with checkpoint id `rid` and supersedes the
+# original. An automatic kind and snapshot = "new" go through .cp_record();
+# a reuse on the void route tags the original commit.
+.cp_correct_replace <- function(root, study, orig, spec, rid, route, held,
+                                caller) {
+  extra <- list(checkpoint_id = rid, supersedes = orig$checkpoint_id)
+  manual <- identical(spec$row$trigger, "manual")
+  if (!manual || identical(spec$snapshot, "new")) {
+    return(.cp_record(root, study, spec$row, spec$kind, spec$note,
+                      spec$attributes, spec$occurred_at, held, caller,
+                      extra = extra))
+  }
+  if (identical(route, "withdraw")) {
+    return(.cp_correct_rebuild(root, study, orig, spec, rid, held, caller))
+  }
+  repo <- .cp_repo_path(root)
+  entry <- .cp_correct_entry(study, orig, spec, rid)
+  entry$tag <- .cp_tag_namer(spec$row, spec$kind, caller)(repo)
+  entry$git_commit <- orig$git_commit
+  .cp_log_append(root, entry)
+  done <- FALSE
+  tagged <- FALSE
+  on.exit(if (!done) {
+    if (tagged) .cp_git(repo, c("tag", "-d", entry$tag))
+    try(.cp_log_update(root, rid, list(state = "abandoned")), silent = TRUE)
+  }, add = TRUE)
+  .cp_tag_commit(repo, entry$tag, .cp_tag_message(entry), orig$git_commit)
+  tagged <- TRUE
+  entry <- .cp_log_update(root, rid, list(state = "committed"))
+  done <- TRUE
+  .cp_lock_touch(held)
+  .cp_deliver(root, study)
+  .cp_result(.cp_or(.cp_log_find(root, rid), entry), NULL)
+}
+
+# A replacement checkpoint entry before its tag and commit are known.
+.cp_correct_entry <- function(study, orig, spec, rid) {
+  list(
+    type = "checkpoint", checkpoint_id = rid,
+    st_id = .cp_or(study$st_id, study$provisional_id),
+    workspace_id = study$workspace_id, kind = spec$kind,
+    occurred_at = spec$occurred_at, trigger = "manual", artifact = NULL,
+    git_commit = NULL, note = spec$note, attributes = spec$attributes,
+    supersedes = orig$checkpoint_id, tag = NULL, state = "committing",
+    delivery = list(git = "pending", st = "pending")
+  )
+}
+
+.cp_correct_rebuild <- function(...) {
+  stop("the withdrawal route arrives in Task 5", call. = FALSE)
+}
