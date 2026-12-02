@@ -41,6 +41,6 @@ yaml::write_yaml(
   file.path(root, "_study.yml")
 )
 built_path(study_config(root))
-#> [1] "/tmp/Rtmp8c2bRx/built-path-example/datasets/example.sas7bdat"
+#> [1] "/tmp/RtmpI3lzkn/built-path-example/datasets/example.sas7bdat"
 unlink(root, recursive = TRUE)
 ```
