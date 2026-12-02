@@ -410,6 +410,10 @@ checksum, and record its closure
   : Record a study's checkpoint remote
 - [`study_checkpoint_withdraw()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_withdraw.md)
   : Withdraw a checkpoint before it is delivered
+- [`study_checkpoint_correct()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_correct.md)
+  : Correct a study checkpoint, delivered or not
+- [`study_checkpoint_carry()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_carry.md)
+  : Record, in the right study, a checkpoint filed in the wrong one
 - [`study_render_commit()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_render_commit.md)
   : Commit the study's code before a render
 - [`study_render_record()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_render_record.md)

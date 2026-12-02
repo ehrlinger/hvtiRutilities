@@ -45,10 +45,10 @@ already named `remote`.
 # \donttest{
 root <- file.path(tempdir(), "remote-example")
 study_setup(root, "Remote example", 1267L, renv = FALSE)
-#> Study: /tmp/RtmpI3lzkn/remote-example
+#> Study: /tmp/Rtmphuog1Z/remote-example
 #> 
 #> [x] _study.yml — study: Remote example
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Remote example", study_tracker_id = 1267L, root = "/tmp/RtmpI3lzkn/remote-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Remote example", study_tracker_id = 1267L, root = "/tmp/Rtmphuog1Z/remote-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars

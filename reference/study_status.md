@@ -26,11 +26,14 @@ adds a `checkpoints` row: `"OK"` when every checkpoint, closure and
 reopening has reached the remote, or `"PENDING"` when some are saved
 locally and not yet pushed. Its detail counts the recorded events, names
 the last tag, and counts those not yet pushed or not yet in ST.
-Checkpoints withdrawn with
+Corrected checkpoints are counted apart from `recorded`, and a
+checkpoint moved to another study, voided or withdrawn with `moved_to`,
+names that ST. Checkpoints withdrawn with
 [`study_checkpoint_withdraw()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_withdraw.md)
-are counted apart, as withdrawn, and never as pending. A closed study
-then adds a `closure` row with status `"CLOSED"` and the outcome and
-date of the latest closure; see
+are counted apart, as withdrawn, and never as pending; one withdrawn
+with `moved_to` counts as both. A closed study then adds a `closure` row
+with status `"CLOSED"` and the outcome and date of the latest closure;
+see
 [`study_close()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_close.md).
 This function never contacts the remote, so when one is configured that
 row adds *as of the last fetch*. When a closure or reopening tag in this
@@ -113,7 +116,7 @@ dataset, and by the `checkpoints` and `closure` rows when they apply.
 root <- file.path(tempdir(), "study-status-example")
 dir.create(root, showWarnings = FALSE)
 study_status(root)
-#> Study: /tmp/RtmpI3lzkn/study-status-example
+#> Study: /tmp/Rtmphuog1Z/study-status-example
 #> 
 #> [ ] _study.yml — no _study.yml at this root; study_recover() restores it from CORR_STUDIES once that is available (planned, not live yet)
 #> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first

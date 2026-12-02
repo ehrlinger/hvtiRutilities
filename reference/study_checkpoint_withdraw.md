@@ -66,6 +66,7 @@ checkpoint in the right study with
 
 [`study_checkpoint()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint.md),
 [`study_checkpoint_push()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_push.md),
+[`study_checkpoint_correct()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_correct.md),
 [`study_status()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_status.md)
 
 ## Examples
@@ -86,6 +87,6 @@ if (nzchar(Sys.which("git"))) {
   })
   unlink(root, recursive = TRUE)
 }
-#> Withdrew abstract_submitted-1 (7f942e51-4c6d-4db4-a9a7-f1ce2fcef090); it will not be delivered.
+#> Withdrew abstract_submitted-1 (333c0108-93ad-4209-be8d-c9af6280d016); it will not be delivered.
 # }
 ```

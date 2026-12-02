@@ -100,7 +100,7 @@ if (nzchar(Sys.which("git"))) {
 }
 #>         type                  tag     state     git      st
 #> 1 checkpoint abstract_submitted-1 committed pending pending
-#>                 reason
-#> 1 no remote configured
+#>                 reason corrects supersedes
+#> 1 no remote configured     <NA>       <NA>
 # }
 ```
