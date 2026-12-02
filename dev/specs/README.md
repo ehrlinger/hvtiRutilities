@@ -26,6 +26,7 @@ condenses it; `plan` files carry none.
 
 | date | note | status |
 |---|---|---|
+| 2026-12-02 | [Correcting a delivered study checkpoint: plan](2026-12-02-checkpoint-correction-plan.md) | plan for the design below; 8 tasks; records 4 spec amendments; not started |
 | 2026-12-02 | [Correcting a delivered study checkpoint](2026-12-02-checkpoint-correction-design.md) | design; decisions C1 to C6 taken 2026-12-02; not built; spans qhsprograms (Part C delivery, folder split) |
 | 2026-12-01 | [Reproducible at submission: verify, then freeze](2026-12-01-submission-reproducibility-design.md) | design; approved 2026-12-01, amended the same day (revision thaw, `study_restore()`; the submitted manuscript checked for by hash, never committed); not built; spans hvtiR (package-side guard, `doctor()` line) |
 | 2026-10-23 | [Working-read gate: implementation plan](2026-10-23-working-read-gate-plan.md) | plan for the design below; Part A here (four tasks), Part B in hvtiRtemplates (four tasks) |
