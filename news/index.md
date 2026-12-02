@@ -1,5 +1,19 @@
 # Changelog
 
+## hvtiRutilities 1.5.31
+
+- New
+  [`study_checkpoint_withdraw()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_withdraw.md)
+  stops a checkpoint recorded in the wrong study from being delivered.
+  The outbox entry is kept and marked `state: withdrawn` with the reason
+  and time, its local tag is deleted, and its snapshot commit is taken
+  off the checkpoint repository’s `main`, so it never reaches the
+  remote; later commits are replayed with their tags. A checkpoint
+  already delivered to git or StudyTracker, or whose commit the remote
+  already holds, cannot be withdrawn.
+  [`study_status()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_status.md)
+  counts withdrawn entries apart, never as pending.
+
 ## hvtiRutilities 1.5.30
 
 - New
