@@ -21,6 +21,16 @@ local_git_env <- function(.env = parent.frame()) {
   )
 }
 
+# A study with a bare remote and one delivered checkpoint, for correction tests.
+pushed_study <- function(dir, kind = "manuscript_accepted") {
+  root <- make_checkpoint_study(dir)
+  bare <- make_bare_remote(dir)
+  set_study_keys(root, checkpoint = list(remote = bare))
+  cp <- study_checkpoint(kind, root = root)
+  list(root = root, bare = bare, cp = cp, id = cp$entry$checkpoint_id,
+       repo = .cp_repo_path(root))
+}
+
 plant_files <- function(root, paths, text = "x") {
   for (p in paths) {
     dest <- file.path(root, p)
