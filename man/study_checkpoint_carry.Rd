@@ -44,10 +44,9 @@ correction always comes first. Carrying the same checkpoint twice is an
 error.
 
 When the original was withdrawn rather than voided, which happens when it
-was never delivered, \code{carried_from$git_commit} and \code{carried_from$tag} name
-the withdrawn commit. That commit never reached the remote and is no
-longer on the origin's \code{main}; the pointer records which snapshot the
-event was first recorded against, and the commit may not be fetchable.
+was never delivered, \code{carried_from} has no \code{git_commit} or \code{tag}: the
+withdrawn commit was taken off the origin's \code{main} and never pushed, and
+its tag was deleted, so there is nothing to point at.
 }
 \examples{
 \donttest{

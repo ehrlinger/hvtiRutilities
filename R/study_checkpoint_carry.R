@@ -18,10 +18,9 @@
 #' error.
 #'
 #' When the original was withdrawn rather than voided, which happens when it
-#' was never delivered, `carried_from$git_commit` and `carried_from$tag` name
-#' the withdrawn commit. That commit never reached the remote and is no
-#' longer on the origin's `main`; the pointer records which snapshot the
-#' event was first recorded against, and the commit may not be fetchable.
+#' was never delivered, `carried_from` has no `git_commit` or `tag`: the
+#' withdrawn commit was taken off the origin's `main` and never pushed, and
+#' its tag was deleted, so there is nothing to point at.
 #'
 #' @param from Character. The root of the study the checkpoint was filed in.
 #' @param id Character(1). Its `checkpoint_id` there.
@@ -100,7 +99,10 @@ study_checkpoint_carry <- function(from, id, occurred_at = NULL, note = NULL,
   carried_from <- list(
     st_id = src$st_id, checkpoint_id = id,
     repository = if (!is.null(remote)) sub("\\.git$", "", basename(remote)),
-    git_commit = src$git_commit, tag = src$tag
+    # A withdrawn original's commit was taken off main and never pushed, and
+    # its tag was deleted: point at neither.
+    git_commit = if (!identical(src$state, "withdrawn")) src$git_commit,
+    tag = if (!identical(src$state, "withdrawn")) src$tag
   )
   row <- .cp_kind_check(.cp_kinds(root), src$kind, caller)
   .cp_sync(root, study)

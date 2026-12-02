@@ -257,9 +257,9 @@
                 .cp_log_read(root))
   withdrawn <- vapply(log, function(e) identical(e$state, "withdrawn"),
                       logical(1))
-  # A withdrawn entry moved to another ST is counted as moved, not withdrawn.
+  # A withdrawn entry moved to another ST is counted as moved and as withdrawn.
   wd_moved <- unlist(lapply(log[withdrawn], function(e) e$moved_to))
-  n_withdrawn <- sum(withdrawn) - length(wd_moved)
+  n_withdrawn <- sum(withdrawn)
   log <- log[!withdrawn]
   is_corr <- vapply(log, function(e) identical(e$type, "correction"), logical(1))
   corrections <- Filter(function(e) .cp_or(e$state, "") %in% c("committed", "recorded"),
@@ -346,7 +346,7 @@
 #' `recorded`, and a checkpoint moved to another study, voided or withdrawn
 #' with `moved_to`, names that ST. Checkpoints withdrawn with
 #' [study_checkpoint_withdraw()] are counted apart, as withdrawn, and never
-#' as pending; one withdrawn with `moved_to` counts as moved, not withdrawn.
+#' as pending; one withdrawn with `moved_to` counts as both.
 #' A closed study then adds a `closure` row with status `"CLOSED"` and the outcome and date of the latest closure; see
 #' [study_close()]. This function never contacts the remote, so
 #' when one is configured that row adds *as of the last fetch*. When a

@@ -342,7 +342,7 @@ test_that("two copies correcting one commit renumber, not skip, the second", {
   expect_true(any(grepl(second$correction$correction_id, msg, fixed = TRUE)))
 })
 
-test_that("study_status counts a withdrawn entry moved to another ST as moved only", {
+test_that("study_status counts a withdrawn entry moved to another ST as moved and withdrawn", {
   skip_if_no_git()
   local_git_env()
   root <- make_checkpoint_study(withr::local_tempdir())
@@ -357,8 +357,7 @@ test_that("study_status counts a withdrawn entry moved to another ST as moved on
   detail <- st$detail[st$item == "checkpoints"]
   expect_match(detail, "0 recorded")
   expect_match(detail, "1 moved to ST1002")
-  expect_match(detail, "1 withdrawn")
-  expect_false(grepl("2 withdrawn", detail))
+  expect_match(detail, "2 withdrawn")
 })
 
 test_that("withdrawing an undelivered void-route replacement keeps the correction's tag", {

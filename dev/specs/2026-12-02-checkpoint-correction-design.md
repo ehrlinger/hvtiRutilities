@@ -102,7 +102,7 @@ study_checkpoint_correct(
   replacement field with it is an error. The ST number is recorded on the
   correction so that `study_checkpoint_carry()` in the other study can check
   it (section 3.2). On the withdrawal route there is no correction entry, so
-  `moved_to` is recorded on the withdrawn entry instead (amendment 5).
+  `moved_to` is recorded on the withdrawn entry instead (amendment 3).
 - Returns the correction entry (and the replacement's `study_checkpoint`
   object, when there is one) invisibly, with a print method.
 
@@ -128,8 +128,9 @@ Run in the destination study B. It reads the origin study's
 equal to B's ST number, or an entry `id` that was withdrawn with `moved_to`
 equal to B's ST number (the withdrawal route records it on the withdrawn
 entry itself). That forces the order: correct first, carry second. When
-the origin was withdrawn, `carried_from.git_commit` and `carried_from.tag`
-name a commit that never left study A and is no longer on its `main`.
+the origin was withdrawn, `carried_from` has no `git_commit` or `tag`: the
+withdrawn commit was taken off A's `main` and never pushed, and its tag was
+deleted, so there is nothing to point at.
 It then takes a normal manual checkpoint (a fresh snapshot of B) with the
 origin's `kind`, and with `occurred_at`, `note` and `attributes` taken from the
 origin entry unless given. The entry records:

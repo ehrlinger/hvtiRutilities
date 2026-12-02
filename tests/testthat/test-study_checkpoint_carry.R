@@ -63,9 +63,10 @@ test_that("an undelivered checkpoint moved with moved_to is withdrawn and carrie
   expect_equal(e$occurred_at, "2026-11-30")
   expect_equal(e$supersedes, id)
   expect_equal(e$carried_from$checkpoint_id, id)
-  # The pointer names the withdrawn commit, which never left study A.
-  expect_equal(e$carried_from$git_commit, cp$commit)
-  expect_equal(e$carried_from$tag, "manuscript_accepted-1")
+  # The withdrawn commit and tag are gone; the pointer names neither.
+  expect_null(e$carried_from$git_commit)
+  expect_null(e$carried_from$tag)
+  expect_null(e$carried_from$repository)
   expect_equal(readLines(.cp_log_path(fx$a)), a_log)
   expect_error(study_checkpoint_carry(fx$a, id, root = fx$b), "already carried")
 })
