@@ -249,10 +249,16 @@
 # Checkpoint and closure rows. Absent for a study that has never been
 # checkpointed, so the audit of a plain study is unchanged. Abandoned entries
 # (a checkpoint that never committed) are not events and are not counted.
+# Withdrawn entries (study_checkpoint_withdraw()) are counted apart, never as
+# recorded or pending.
 .status_checkpoints <- function(root) {
   if (!dir.exists(file.path(root, ".checkpoint"))) return(NULL)
   log <- Filter(function(e) !identical(e$state, "abandoned"),
                 .cp_log_read(root))
+  withdrawn <- vapply(log, function(e) identical(e$state, "withdrawn"),
+                      logical(1))
+  n_withdrawn <- sum(withdrawn)
+  log <- log[!withdrawn]
   git_pending <- sum(vapply(log, function(e) {
     identical(e$state, "committed") && identical(e$delivery$git, "pending")
   }, logical(1)))
@@ -265,7 +271,8 @@
     length(log), " recorded",
     if (!is.null(last$tag)) paste0(" (last ", last$tag, ", ", when, ")"),
     if (git_pending) paste0("; ", git_pending, " not pushed"),
-    if (st_pending) paste0("; ", st_pending, " not in ST")
+    if (st_pending) paste0("; ", st_pending, " not in ST"),
+    if (n_withdrawn) paste0("; ", n_withdrawn, " withdrawn")
   )
   rows <- .status_row("checkpoints",
                       if (git_pending) "PENDING" else "OK",
@@ -322,7 +329,9 @@
 #' checkpoint, closure and reopening has reached the remote, or
 #' `"PENDING"` when some are saved locally and not yet pushed. Its detail
 #' counts the recorded events, names the last tag, and counts those not yet
-#' pushed or not yet in ST. A closed study then adds a `closure` row with
+#' pushed or not yet in ST. Checkpoints withdrawn with
+#' [study_checkpoint_withdraw()] are counted apart, as withdrawn, and never
+#' as pending. A closed study then adds a `closure` row with
 #' status `"CLOSED"` and the outcome and date of the latest closure; see
 #' [study_close()]. This function never contacts the remote, so
 #' when one is configured that row adds *as of the last fetch*. When a
