@@ -337,3 +337,109 @@ test_that("study_status counts a withdrawn entry moved to another ST as moved on
   expect_match(detail, "1 withdrawn")
   expect_false(grepl("2 withdrawn", detail))
 })
+
+test_that("withdrawing an undelivered void-route replacement keeps the correction's tag", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  fx <- pushed_study(dir)
+  set_study_keys(fx$root, checkpoint = list(remote = file.path(dir, "nope.git")))
+  res <- suppressWarnings(suppressMessages(
+    study_checkpoint_correct(fx$id, "wrong snap", snapshot = "new", root = fx$root)
+  ))
+  expect_equal(res$route, "void")
+  rid <- res$replacement$entry$checkpoint_id
+  set_study_keys(fx$root, checkpoint = list(remote = fx$bare))
+  suppressMessages(study_checkpoint_withdraw(rid, "oops", root = fx$root))
+  tags <- git_out(fx$repo, c("tag", "-l"))
+  expect_true("corrected-1" %in% tags)
+  expect_false(res$replacement$entry$tag %in% tags)
+})
+
+test_that("a withdrawal that cannot read the remote tags refuses and changes nothing", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  fx <- pushed_study(dir)
+  set_study_keys(fx$root, checkpoint = list(remote = file.path(dir, "nope.git")))
+  res <- suppressWarnings(suppressMessages(
+    study_checkpoint_correct(fx$id, "wrong kind", kind = "revision_submitted", root = fx$root)
+  ))
+  rid <- res$replacement$entry$checkpoint_id
+  set_study_keys(fx$root, checkpoint = list(remote = fx$bare))
+  # A reuse replacement shares its original's commit, so the not-owned
+  # branch runs. Make for-each-ref on the remote tags fail.
+  real_git <- .cp_git
+  testthat::local_mocked_bindings(
+    .cp_git = function(repo, args, ...) {
+      if (identical(args[1], "for-each-ref") && identical(args[length(args)], "refs/remote-tags")) {
+        return(list(ok = FALSE, out = "boom"))
+      }
+      real_git(repo, args, ...)
+    }
+  )
+  err <- tryCatch(study_checkpoint_withdraw(rid, "x", root = fx$root), error = identity)
+  expect_s3_class(err, "error")
+  expect_false(inherits(err, "hvtiRutilities_cp_published"))
+  expect_match(conditionMessage(err), "could not be read")
+  expect_equal(.cp_log_find(fx$root, rid)$state, "committed")
+})
+
+test_that("an abandoned correction's moved_to is not counted by study_status", {
+  skip_if_no_git()
+  local_git_env()
+  root <- make_checkpoint_study(withr::local_tempdir())
+  study_checkpoint("manuscript_submitted", root = root)
+  .cp_log_append(root, list(
+    type = "correction", correction_id = "c-lost", corrects = "none", st_id = 1267L,
+    action = "void", moved_to = 1002L, state = "abandoned",
+    delivery = list(git = "none", st = "pending")
+  ))
+  st <- study_status(root)$checks
+  expect_false(grepl("moved to", st$detail[st$item == "checkpoints"]))
+})
+
+test_that("the withdraw-route reuse rewrites CHECKPOINT.yml for the replacement", {
+  skip_if_no_git()
+  local_git_env()
+  root <- make_checkpoint_study(withr::local_tempdir())
+  repo <- .cp_repo_path(root)
+  cp <- study_checkpoint("manuscript_submitted", root = root)
+  id <- cp$entry$checkpoint_id
+  res <- suppressMessages(study_checkpoint_correct(
+    id, "it was a revision", kind = "revision_submitted", root = root
+  ))
+  rep <- res$replacement$entry
+  meta <- yaml::yaml.load(paste(git_out(repo, c("show", paste0(rep$git_commit, ":CHECKPOINT.yml"))),
+                                collapse = "\n"))
+  expect_equal(meta$checkpoint_id, rep$checkpoint_id)
+  expect_equal(meta$supersedes, id)
+})
+
+test_that("a reuse resume with the withdrawn commit pruned stops with a clear message", {
+  skip_if_no_git()
+  local_git_env()
+  root <- make_checkpoint_study(withr::local_tempdir())
+  cp <- study_checkpoint("manuscript_submitted", root = root)
+  orig <- .cp_log_find(root, cp$entry$checkpoint_id)
+  orig$git_commit <- strrep("1", 40)
+  study <- .cp_study(root, "t")
+  spec <- list(kind = "revision_submitted", occurred_at = orig$occurred_at, note = NULL,
+               attributes = NULL, row = .cp_kind_check(.cp_kinds(root), "revision_submitted", "t"))
+  expect_error(.cp_correct_rebuild(root, study, orig, spec, "rid-1", NULL, "t"),
+               "snapshot = \"new\"", fixed = TRUE)
+})
+
+test_that("reconcile abandons a committing correction whose tag is absent", {
+  skip_if_no_git()
+  local_git_env()
+  fx <- pushed_study(withr::local_tempdir())
+  .cp_log_append(fx$root, list(
+    type = "correction", correction_id = "c-lost", corrects = fx$id, st_id = 1267L,
+    action = "void", tag = "corrected-9", state = "committing",
+    delivery = list(git = "pending", st = "pending")
+  ))
+  .cp_reconcile(fx$root)
+  expect_equal(.cp_log_find(fx$root, "c-lost")$state, "abandoned")
+  expect_null(.cp_log_find(fx$root, fx$id)$corrected_by)
+})

@@ -7,7 +7,7 @@ test_that("a folder split after the remote exists follows spec section 8", {
   plant_files(parent, c("a_work/fit.R", "b_work/cluster.R"))
   bare_a <- make_bare_remote(dir, "st-1001-shared.git")
   set_study_keys(parent, checkpoint = list(remote = bare_a))
-  mine <- study_checkpoint("abstract_submitted", root = parent)
+  study_checkpoint("abstract_submitted", root = parent)
   theirs <- study_checkpoint("manuscript_accepted", root = parent)
 
   # Step 2: void what belongs to B.
@@ -33,6 +33,7 @@ test_that("a folder split after the remote exists follows spec section 8", {
   nxt <- study_checkpoint("manuscript_submitted", root = a)
   expect_equal(nxt$delivery$git, "delivered")
   files <- git_out(bare_a, c("ls-tree", "-r", "--name-only", "manuscript_submitted-1"))
+  expect_gt(length(files), 0L)
   expect_false(any(startsWith(files, "b_work/")))
   expect_true(all(c("abstract_submitted-1", "corrected-1") %in%
                     git_out(bare_a, c("tag", "-l"))))

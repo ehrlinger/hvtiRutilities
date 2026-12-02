@@ -154,14 +154,18 @@ study_checkpoint_withdraw <- function(id, reason, root = study_root()) {
   invisible(TRUE)
 }
 
-# The local tags whose message carries checkpoint `id`: the entry's own
-# tag, under whatever name a renumbering gave it.
+# The local tags whose message names checkpoint `id` as its own
+# (`checkpoint_id:` line): the entry's own tag, under whatever name a
+# renumbering gave it. A tag that only mentions the id elsewhere, as a
+# correction's `replaced_by:` does, is not the entry's.
 .cp_withdraw_own_tags <- function(repo, id) {
   if (!.cp_has_repo(repo)) return(character(0))
   tags <- .cp_git_do(repo, c("tag", "-l"))
   Filter(function(t) {
     msg <- .cp_git(repo, c("tag", "-l", "--format=%(contents)", t))
-    msg$ok && any(grepl(id, msg$out, fixed = TRUE))
+    if (!msg$ok) return(FALSE)
+    own <- grep("^(checkpoint|closure)_id: *[^ ]", msg$out, value = TRUE)
+    id %in% gsub("^[a-z_]+: *|['\"]", "", own)
   }, tags)
 }
 
@@ -231,11 +235,16 @@ study_checkpoint_withdraw <- function(id, reason, root = study_root()) {
     # A commit this entry does not own (a reuse replacement's) stays on main
     # and is expected to be out: only the entry's own tag goes, and that tag
     # must not be on the remote already.
-    names <- unique(c(entry$tag, .cp_withdraw_own_tags(repo, id)))
+    own_tags <- unique(c(entry$tag, .cp_withdraw_own_tags(repo, id)))
     pushed <- .cp_git(repo, c("for-each-ref", "--format=%(refname)",
                               "refs/remote-tags"))
-    hit <- intersect(paste0("refs/remote-tags/", names), pushed$out)
-    if (pushed$ok && length(hit)) {
+    if (!pushed$ok) {
+      stop(caller, "(): the remote tags of ", .cp_or(entry$tag, id),
+           " could not be read (", .cp_last(pushed$out), "), so it cannot be ",
+           "checked; retry when they can", call. = FALSE)
+    }
+    hit <- intersect(paste0("refs/remote-tags/", own_tags), pushed$out)
+    if (length(hit)) {
       .cp_withdraw_refuse(caller, "(): the tag of ", .cp_or(entry$tag, id),
                           " is already on the remote and cannot be taken back")
     }

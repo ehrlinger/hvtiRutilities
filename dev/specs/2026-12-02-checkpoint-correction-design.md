@@ -267,8 +267,10 @@ pushed. Instead:
    rewritten for the replacement: its own `checkpoint_id`, kind, dates,
    `supersedes`, and `committed_at` now. Every other file is the original's,
    byte for byte, so the `files:` hashes are unchanged.
-4. Commit it on the current tip of `main` (`git commit-tree`, as a replay
-   does) and tag it under the normal naming.
+4. Put that tree in the index and working tree without moving `main`
+   (`git read-tree -u --reset`), rewrite `CHECKPOINT.yml`, then commit on the
+   current tip of `main` and tag it under the normal naming (the usual
+   commit-and-tag).
 
 The replacement then has the content the user chose to reuse, on `main`,
 with no path back to the withdrawn commit. A crash between steps 2 and 4
@@ -376,7 +378,10 @@ These are requirements to add to it, not features it has:
 4. **`moved_to` across studies.** The correction is posted to A's ST
    number and names B. Whether the server should link the two records (a
    StudyLink kind, say `checkpoint_moved`) is the maintenance group's choice.
-5. **Role.** Corrections should need at least `Checkpoint.Write`. Whether a
+5. **Replacement of a delivered correction.** A resume repoints `replaced_by`
+   on a correction that may already be delivered, so ST must accept a later
+   replacement for a correction (append-only, never an edit).
+6. **Role.** Corrections should need at least `Checkpoint.Write`. Whether a
    void of a mapped kind should need more (for example `Study.Close`, which
    gates closure corrections) is the maintenance group's choice.
 

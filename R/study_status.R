@@ -262,7 +262,8 @@
   n_withdrawn <- sum(withdrawn) - length(wd_moved)
   log <- log[!withdrawn]
   is_corr <- vapply(log, function(e) identical(e$type, "correction"), logical(1))
-  corrections <- log[is_corr]
+  corrections <- Filter(function(e) .cp_or(e$state, "") %in% c("committed", "recorded"),
+                        log[is_corr])
   corrected <- vapply(log, function(e) !is.null(e$corrected_by), logical(1))
   moved <- c(unlist(lapply(corrections, function(e) e$moved_to)), wd_moved)
   shown <- log[!is_corr & !corrected]
@@ -343,11 +344,10 @@
 #' counts the recorded events, names the last tag, and counts those not yet
 #' pushed or not yet in ST. Corrected checkpoints are counted apart from
 #' `recorded`, and a checkpoint moved to another study, voided or withdrawn
-#' with `moved_to`, names that ST.
-#' Checkpoints withdrawn with
+#' with `moved_to`, names that ST. Checkpoints withdrawn with
 #' [study_checkpoint_withdraw()] are counted apart, as withdrawn, and never
-#' as pending; one withdrawn with `moved_to` counts as moved, not withdrawn. A closed study then adds a `closure` row with
-#' status `"CLOSED"` and the outcome and date of the latest closure; see
+#' as pending; one withdrawn with `moved_to` counts as moved, not withdrawn.
+#' A closed study then adds a `closure` row with status `"CLOSED"` and the outcome and date of the latest closure; see
 #' [study_close()]. This function never contacts the remote, so
 #' when one is configured that row adds *as of the last fetch*. When a
 #' closure or reopening tag in this copy is not on its `main`, the state

@@ -387,7 +387,14 @@ print.study_checkpoint_correction <- function(x, ...) {
 # commit-and-tag then lands it on main's tip.
 .cp_correct_rebuild <- function(root, study, orig, spec, rid, held, caller) {
   repo <- .cp_repo_path(root)
-  tree <- .cp_git_do(repo, c("rev-parse", paste0(orig$git_commit, "^{tree}")))[1]
+  tree <- .cp_git(repo, c("rev-parse", paste0(orig$git_commit, "^{tree}")))
+  if (!tree$ok) {
+    stop(caller, "(): the commit of ", .cp_or(orig$tag, orig$checkpoint_id),
+         " is no longer in the clone (it was withdrawn and pruned), so its ",
+         "tree cannot be reused; pass `snapshot = \"new\"` to take a fresh ",
+         "snapshot instead", call. = FALSE)
+  }
+  tree <- tree$out[1]
   entry <- .cp_correct_entry(study, orig, spec, rid)
   entry$tag <- .cp_tag_namer(spec$row, spec$kind, caller)(repo)
   head_before <- .cp_head(repo)
