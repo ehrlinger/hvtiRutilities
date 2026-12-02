@@ -318,3 +318,22 @@ test_that("a corrected-1 clash between two copies renumbers", {
   expect_setequal(git_out(fx$bare, c("tag", "-l", "corrected-*")),
                   c("corrected-1", "corrected-2"))
 })
+
+test_that("study_status counts a withdrawn entry moved to another ST as moved only", {
+  skip_if_no_git()
+  local_git_env()
+  root <- make_checkpoint_study(withr::local_tempdir())
+  cp <- study_checkpoint("manuscript_submitted", root = root)
+  other <- study_checkpoint("manuscript_accepted", root = root)
+  suppressMessages(study_checkpoint_withdraw(other$entry$checkpoint_id, "x",
+                                             root = root))
+  suppressMessages(study_checkpoint_correct(cp$entry$checkpoint_id,
+                                            "belongs to ST1002",
+                                            moved_to = 1002L, root = root))
+  st <- study_status(root)$checks
+  detail <- st$detail[st$item == "checkpoints"]
+  expect_match(detail, "0 recorded")
+  expect_match(detail, "1 moved to ST1002")
+  expect_match(detail, "1 withdrawn")
+  expect_false(grepl("2 withdrawn", detail))
+})

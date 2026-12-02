@@ -12,9 +12,16 @@
 #'
 #' @details
 #' The other study's outbox is only read, never locked or written. Carrying
-#' needs a correction there whose `moved_to` is this study's ST number, so
-#' the void always comes first. Carrying the same checkpoint twice is an
+#' needs either a correction there whose `moved_to` is this study's ST
+#' number, or the checkpoint itself withdrawn with that `moved_to`, so the
+#' correction always comes first. Carrying the same checkpoint twice is an
 #' error.
+#'
+#' When the original was withdrawn rather than voided, which happens when it
+#' was never delivered, `carried_from$git_commit` and `carried_from$tag` name
+#' the withdrawn commit. That commit never reached the remote and is no
+#' longer on the origin's `main`; the pointer records which snapshot the
+#' event was first recorded against, and the commit may not be fetchable.
 #'
 #' @param from Character. The root of the study the checkpoint was filed in.
 #' @param id Character(1). Its `checkpoint_id` there.
@@ -31,10 +38,6 @@
 #'   b <- file.path(tempdir(), "carry-b")
 #'   study_setup(a, "Filed here", 1001L, renv = FALSE)
 #'   study_setup(b, "Belongs here", 1002L, renv = FALSE)
-#'   # With a remote the checkpoint is delivered, so it is voided, not withdrawn.
-#'   bare <- file.path(tempdir(), "carry-remote.git")
-#'   system2("git", c("init", "--bare", "-q", shQuote(bare)))
-#'   study_checkpoint_remote(bare, root = a)
 #'   withr::with_envvar(c(GIT_AUTHOR_NAME = "Example",
 #'                        GIT_AUTHOR_EMAIL = "example@example.org",
 #'                        GIT_COMMITTER_NAME = "Example",
@@ -44,7 +47,7 @@
 #'                              moved_to = 1002L, root = a)
 #'     study_checkpoint_carry(a, cp$entry$checkpoint_id, root = b)
 #'   })
-#'   unlink(c(a, b, bare), recursive = TRUE)
+#'   unlink(c(a, b), recursive = TRUE)
 #' }
 #' }
 study_checkpoint_carry <- function(from, id, occurred_at = NULL, note = NULL,
@@ -71,10 +74,14 @@ study_checkpoint_carry <- function(from, id, occurred_at = NULL, note = NULL,
   .cp_check_main(root, caller)
   .cp_reconcile(root)
   study <- .cp_study(root, caller)
+  # A voided entry has a correction carrying moved_to; a withdrawn one
+  # carries moved_to itself.
   moved <- Filter(function(e) {
-    identical(e$type, "correction") && identical(e$corrects, id) &&
-      .cp_or(e$state, "") %in% c("committed", "recorded") &&
-      identical(as.integer(.cp_or(e$moved_to, NA)), study$st_id)
+    to_us <- identical(as.integer(.cp_or(e$moved_to, NA)), study$st_id)
+    corrected <- identical(e$type, "correction") && identical(e$corrects, id) &&
+      .cp_or(e$state, "") %in% c("committed", "recorded")
+    withdrawn <- identical(e$checkpoint_id, id) && identical(e$state, "withdrawn")
+    to_us && (corrected || withdrawn)
   }, .cp_log_read(from))
   if (!length(moved)) {
     stop(caller, "(): ", id, " in ", from, " has not been corrected with ",

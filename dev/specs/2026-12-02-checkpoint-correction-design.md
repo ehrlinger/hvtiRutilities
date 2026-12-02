@@ -7,7 +7,7 @@
   review of #331: on the withdrawal route, `"reuse"` copies the original's
   tree into a new commit rather than tagging the withdrawn commit (section
   6.1). Implementation plan: `2026-12-02-checkpoint-correction-plan.md`;
-  four amendments recorded there.
+  five amendments recorded there.
 - **Scope:** `study_checkpoint_correct()` and `study_checkpoint_carry()` in
   hvtiRutilities (core); Part C delivery and the folder-split procedure in
   `qhsprograms` (institution layer).
@@ -101,7 +101,8 @@ study_checkpoint_correct(
 - `moved_to = <st_id>` (wrong ST) implies `action = "void"`; giving a
   replacement field with it is an error. The ST number is recorded on the
   correction so that `study_checkpoint_carry()` in the other study can check
-  it (section 3.2).
+  it (section 3.2). On the withdrawal route there is no correction entry, so
+  `moved_to` is recorded on the withdrawn entry instead (amendment 5).
 - Returns the correction entry (and the replacement's `study_checkpoint`
   object, when there is one) invisibly, with a print method.
 
@@ -124,7 +125,11 @@ study_checkpoint_carry(from, id, occurred_at = NULL, note = NULL,
 Run in the destination study B. It reads the origin study's
 `.checkpoint/log.yml` at `from` **read-only, with no lock**, as
 `study_status()` does, and requires an entry `id` corrected with `moved_to`
-equal to B's ST number. That forces the order: void first, carry second.
+equal to B's ST number, or an entry `id` that was withdrawn with `moved_to`
+equal to B's ST number (the withdrawal route records it on the withdrawn
+entry itself). That forces the order: correct first, carry second. When
+the origin was withdrawn, `carried_from.git_commit` and `carried_from.tag`
+name a commit that never left study A and is no longer on its `main`.
 It then takes a normal manual checkpoint (a fresh snapshot of B) with the
 origin's `kind`, and with `occurred_at`, `note` and `attributes` taken from the
 origin entry unless given. The entry records:
@@ -241,7 +246,7 @@ after a fetch:
 
 | Entry's state | Route |
 |---|---|
-| git and ST not delivered, and the remote does not hold its commit (or there is no remote) | **withdraw** (#330): commit off `main`, local tag deleted, `state: withdrawn`; records `replaced_by` on the withdrawn entry; no correction entry. The replacement, if any, is then recorded as a checkpoint with `supersedes`: a fresh snapshot for `"new"`, and for `"reuse"` a new commit built from the withdrawn commit's tree (section 6.1). No `corrected-<n>` tag, since nothing is left to mark. |
+| git and ST not delivered, and the remote does not hold its commit (or there is no remote) | **withdraw** (#330): commit off `main`, local tag deleted, `state: withdrawn`; records `replaced_by` and, when given, `moved_to` on the withdrawn entry (carry accepts it); no correction entry. The replacement, if any, is then recorded as a checkpoint with `supersedes`: a fresh snapshot for `"new"`, and for `"reuse"` a new commit built from the withdrawn commit's tree (section 6.1). No `corrected-<n>` tag, since nothing is left to mark. |
 | delivered to git or ST, or the remote holds the commit, or another tag names it | **void** (C1): `corrected-<n>` tag and a correction entry |
 | remote unreachable, and the entry is not known to be delivered | **stop**, as withdraw stops: the call cannot tell whether the commit is already out |
 

@@ -61,9 +61,13 @@ tags the original commit, and on the withdrawal route it copies that
 commit's tree into a new commit, so the withdrawn commit never reaches
 the remote. With \code{snapshot = "new"} it takes a fresh snapshot.
 
-A checkpoint recorded in the wrong study is voided here with
+A checkpoint recorded in the wrong study is corrected here with
 \code{moved_to}, then recorded in the right study with
-\code{\link[=study_checkpoint_carry]{study_checkpoint_carry()}}.
+\code{\link[=study_checkpoint_carry]{study_checkpoint_carry()}}. On the void route \code{moved_to} is recorded on
+the correction entry. On the withdrawal route, the common case for a
+study without a remote, it is recorded on the withdrawn entry itself, and
+\code{\link[=study_checkpoint_carry]{study_checkpoint_carry()}} accepts that entry. Either way Study Tracker
+never receives the wrong record.
 
 When Study Tracker never received the original, it receives neither the
 original nor the void; only the replacement is posted.

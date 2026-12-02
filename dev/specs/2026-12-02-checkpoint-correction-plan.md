@@ -31,6 +31,7 @@ Task 8 writes these into the spec, so spec and code agree:
 2. **Resume** (spec §3.1 refusals, §6.1 last paragraph): an entry that is corrected or withdrawn, carries `replaced_by`, and whose replacement is missing or `abandoned`, is not refused. Calling `study_checkpoint_correct()` again with the same arguments records the replacement only. This replaces "record the right checkpoint with `study_checkpoint()`".
 3. **Withdrawal route records `replaced_by`** on the withdrawn entry (needed by the resume rule), and writes no correction entry (the withdrawn entry's `delivery.reason` is the trail).
 4. **Reconcile links corrections**: a committed correction always leaves its original with `corrected_by` set (and `delivery.st: withdrawn` when the correction's is), even after a crash between the tag and the log write.
+5. **Withdrawal route records `moved_to`** on the withdrawn entry, and `study_checkpoint_carry()` accepts either a correction with a matching `moved_to` or the withdrawn original with one. Without this a checkpoint caught before delivery, the common case for a study without a remote, could never be carried. `carried_from` then names a commit that never left the origin study. `study_status()` counts such an entry as moved, not withdrawn.
 
 ## File structure
 
@@ -1529,7 +1530,7 @@ git commit -m "feat: study_status() and the push frame show corrections; folder-
   `study_status()` counts corrected and moved checkpoints.
 ```
 
-- [ ] **Step 3: Spec amendments.** Edit the spec so it says what the code does (this plan's "Spec amendments" 1 to 4): §5.1 step 3 reads "Write the `corrected-<n>` tag and commit the correction, then record the replacement as its own transaction"; §5.1's reconciliation paragraph adds the `corrected_by` link and the resume rule; §3.1's refusal paragraph adds the resume exception; §6's withdrawal row adds "records `replaced_by` on the withdrawn entry; no correction entry"; §6.1's last paragraph replaces "use `study_checkpoint()`" with the resume rule. Add to the status line: "Implementation plan: `2026-12-02-checkpoint-correction-plan.md`; four amendments recorded there."
+- [ ] **Step 3: Spec amendments.** Edit the spec so it says what the code does (this plan's "Spec amendments" 1 to 5): §5.1 step 3 reads "Write the `corrected-<n>` tag and commit the correction, then record the replacement as its own transaction"; §5.1's reconciliation paragraph adds the `corrected_by` link and the resume rule; §3.1's refusal paragraph adds the resume exception; §6's withdrawal row adds "records `replaced_by` on the withdrawn entry; no correction entry"; §6.1's last paragraph replaces "use `study_checkpoint()`" with the resume rule. Add to the status line: "Implementation plan: `2026-12-02-checkpoint-correction-plan.md`; five amendments recorded there."
 
 - [ ] **Step 4: Generate and gate**
 
@@ -1552,7 +1553,7 @@ git push -u origin feat/checkpoint-correct
 gh pr create --base main --title "feat: study_checkpoint_correct() and study_checkpoint_carry()"
 ```
 
-The PR body lists the four spec amendments and states that `check-manual` (not a required check) was read.
+The PR body lists the five spec amendments and states that `check-manual` (not a required check) was read.
 
 ## After this plan
 

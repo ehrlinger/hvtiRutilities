@@ -38,9 +38,16 @@ tag message, so the code as it stood at the event stays traceable.
 }
 \details{
 The other study's outbox is only read, never locked or written. Carrying
-needs a correction there whose \code{moved_to} is this study's ST number, so
-the void always comes first. Carrying the same checkpoint twice is an
+needs either a correction there whose \code{moved_to} is this study's ST
+number, or the checkpoint itself withdrawn with that \code{moved_to}, so the
+correction always comes first. Carrying the same checkpoint twice is an
 error.
+
+When the original was withdrawn rather than voided, which happens when it
+was never delivered, \code{carried_from$git_commit} and \code{carried_from$tag} name
+the withdrawn commit. That commit never reached the remote and is no
+longer on the origin's \code{main}; the pointer records which snapshot the
+event was first recorded against, and the commit may not be fetchable.
 }
 \examples{
 \donttest{
@@ -49,10 +56,6 @@ if (nzchar(Sys.which("git"))) {
   b <- file.path(tempdir(), "carry-b")
   study_setup(a, "Filed here", 1001L, renv = FALSE)
   study_setup(b, "Belongs here", 1002L, renv = FALSE)
-  # With a remote the checkpoint is delivered, so it is voided, not withdrawn.
-  bare <- file.path(tempdir(), "carry-remote.git")
-  system2("git", c("init", "--bare", "-q", shQuote(bare)))
-  study_checkpoint_remote(bare, root = a)
   withr::with_envvar(c(GIT_AUTHOR_NAME = "Example",
                        GIT_AUTHOR_EMAIL = "example@example.org",
                        GIT_COMMITTER_NAME = "Example",
@@ -62,7 +65,7 @@ if (nzchar(Sys.which("git"))) {
                              moved_to = 1002L, root = a)
     study_checkpoint_carry(a, cp$entry$checkpoint_id, root = b)
   })
-  unlink(c(a, b, bare), recursive = TRUE)
+  unlink(c(a, b), recursive = TRUE)
 }
 }
 }

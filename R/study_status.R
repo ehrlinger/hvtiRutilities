@@ -257,12 +257,14 @@
                 .cp_log_read(root))
   withdrawn <- vapply(log, function(e) identical(e$state, "withdrawn"),
                       logical(1))
-  n_withdrawn <- sum(withdrawn)
+  # A withdrawn entry moved to another ST is counted as moved, not withdrawn.
+  wd_moved <- unlist(lapply(log[withdrawn], function(e) e$moved_to))
+  n_withdrawn <- sum(withdrawn) - length(wd_moved)
   log <- log[!withdrawn]
   is_corr <- vapply(log, function(e) identical(e$type, "correction"), logical(1))
   corrections <- log[is_corr]
   corrected <- vapply(log, function(e) !is.null(e$corrected_by), logical(1))
-  moved <- unlist(lapply(corrections, function(e) e$moved_to))
+  moved <- c(unlist(lapply(corrections, function(e) e$moved_to)), wd_moved)
   shown <- log[!is_corr & !corrected]
   git_pending <- sum(vapply(log, function(e) {
     identical(e$state, "committed") && identical(e$delivery$git, "pending")
@@ -340,10 +342,11 @@
 #' `"PENDING"` when some are saved locally and not yet pushed. Its detail
 #' counts the recorded events, names the last tag, and counts those not yet
 #' pushed or not yet in ST. Corrected checkpoints are counted apart from
-#' `recorded`, and a checkpoint moved to another study names that ST.
+#' `recorded`, and a checkpoint moved to another study, voided or withdrawn
+#' with `moved_to`, names that ST.
 #' Checkpoints withdrawn with
 #' [study_checkpoint_withdraw()] are counted apart, as withdrawn, and never
-#' as pending. A closed study then adds a `closure` row with
+#' as pending; one withdrawn with `moved_to` counts as moved, not withdrawn. A closed study then adds a `closure` row with
 #' status `"CLOSED"` and the outcome and date of the latest closure; see
 #' [study_close()]. This function never contacts the remote, so
 #' when one is configured that row adds *as of the last fetch*. When a

@@ -50,10 +50,11 @@ checkpoint, closure and reopening has reached the remote, or
 \code{"PENDING"} when some are saved locally and not yet pushed. Its detail
 counts the recorded events, names the last tag, and counts those not yet
 pushed or not yet in ST. Corrected checkpoints are counted apart from
-\code{recorded}, and a checkpoint moved to another study names that ST.
+\code{recorded}, and a checkpoint moved to another study, voided or withdrawn
+with \code{moved_to}, names that ST.
 Checkpoints withdrawn with
 \code{\link[=study_checkpoint_withdraw]{study_checkpoint_withdraw()}} are counted apart, as withdrawn, and never
-as pending. A closed study then adds a \code{closure} row with
+as pending; one withdrawn with \code{moved_to} counts as moved, not withdrawn. A closed study then adds a \code{closure} row with
 status \code{"CLOSED"} and the outcome and date of the latest closure; see
 \code{\link[=study_close]{study_close()}}. This function never contacts the remote, so
 when one is configured that row adds \emph{as of the last fetch}. When a

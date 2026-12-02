@@ -26,9 +26,13 @@
 #' commit's tree into a new commit, so the withdrawn commit never reaches
 #' the remote. With `snapshot = "new"` it takes a fresh snapshot.
 #'
-#' A checkpoint recorded in the wrong study is voided here with
+#' A checkpoint recorded in the wrong study is corrected here with
 #' `moved_to`, then recorded in the right study with
-#' [study_checkpoint_carry()].
+#' [study_checkpoint_carry()]. On the void route `moved_to` is recorded on
+#' the correction entry. On the withdrawal route, the common case for a
+#' study without a remote, it is recorded on the withdrawn entry itself, and
+#' [study_checkpoint_carry()] accepts that entry. Either way Study Tracker
+#' never receives the wrong record.
 #'
 #' When Study Tracker never received the original, it receives neither the
 #' original nor the void; only the replacement is posted.
@@ -129,7 +133,8 @@ study_checkpoint_correct <- function(id, reason, kind = NULL,
   rid <- if (!is.null(spec)) uuid::UUIDgenerate()
   out$route <- .cp_correct_route(root, orig, caller)
   if (identical(out$route, "withdraw")) {
-    extra <- if (!is.null(rid)) list(replaced_by = rid) else list()
+    extra <- c(if (!is.null(rid)) list(replaced_by = rid),
+               if (!is.null(moved_to)) list(moved_to = moved_to))
     out$withdrawn <- .cp_withdraw_entry(root, orig, reason, held, caller, extra = extra)
     orig <- out$withdrawn
   } else {
