@@ -162,6 +162,7 @@ reference:
   - study_checkpoint
   - study_checkpoint_push
   - study_checkpoint_remote
+  - study_checkpoint_withdraw
   - study_render_commit
   - study_render_record
   - study_close
