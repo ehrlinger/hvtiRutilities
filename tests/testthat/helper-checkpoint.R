@@ -21,6 +21,16 @@ local_git_env <- function(.env = parent.frame()) {
   )
 }
 
+# A study with a bare remote and one delivered checkpoint, for correction tests.
+pushed_study <- function(dir, kind = "manuscript_accepted") {
+  root <- make_checkpoint_study(dir)
+  bare <- make_bare_remote(dir)
+  set_study_keys(root, checkpoint = list(remote = bare))
+  cp <- study_checkpoint(kind, root = root)
+  list(root = root, bare = bare, cp = cp, id = cp$entry$checkpoint_id,
+       repo = .cp_repo_path(root))
+}
+
 plant_files <- function(root, paths, text = "x") {
   for (p in paths) {
     dest <- file.path(root, p)
@@ -171,4 +181,16 @@ two_copies <- function(.env = parent.frame()) {
   study_checkpoint("abstract_submitted", root = a)
   study_checkpoint("abstract_submitted", root = b)
   list(dir = dir, bare = bare, a = a, b = b)
+}
+
+two_studies <- function(dir) {
+  a <- file.path(dir, "a")
+  b <- file.path(dir, "b")
+  suppressMessages(study_setup(a, "Origin", 1001L, renv = FALSE))
+  suppressMessages(study_setup(b, "Destination", 1002L, renv = FALSE))
+  plant_files(a, "30_analyses/fit.R")
+  plant_files(b, "30_analyses/cluster.R")
+  bare_a <- make_bare_remote(dir, "st-1001-a.git")
+  set_study_keys(a, checkpoint = list(remote = bare_a))
+  list(a = a, b = b, bare_a = bare_a)
 }

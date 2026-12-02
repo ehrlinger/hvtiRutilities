@@ -30,8 +30,8 @@ Task 8 writes these into the spec, so spec and code agree:
 1. **Order on the void route** (spec §5.1 step 3): the `corrected-<n>` tag is written **before** the replacement, and each is its own committing transaction. A crash in between leaves the original voided with no replacement, which is safe (never two live records), rather than a live replacement whose original is not voided.
 2. **Resume** (spec §3.1 refusals, §6.1 last paragraph): an entry that is corrected or withdrawn, carries `replaced_by`, and whose replacement is missing or `abandoned`, is not refused. Calling `study_checkpoint_correct()` again with the same arguments records the replacement only. This replaces "record the right checkpoint with `study_checkpoint()`".
 3. **Withdrawal route records `replaced_by` and `moved_to`** on the withdrawn entry (`replaced_by` is needed by the resume rule, `moved_to` by `study_checkpoint_carry()`), and writes no correction entry (the withdrawn entry's `delivery.reason` is the trail). `study_checkpoint_carry()` accepts either a committed correction with `moved_to` equal to its ST, or the original itself withdrawn with that `moved_to`. A checkpoint filed in the wrong study before it had a remote, the ST1319 case, takes the second form.
-5. **Tag-only withdrawal checks the remote.** A withdrawal of an entry that does not own its commit (a `"reuse"` replacement) deletes only the entry's own tag, but first checks the remote exactly as an owning withdrawal does: an unreachable remote stops the call, and an own tag already on the remote is refused as published. Without the check, a replacement whose tag push succeeded but whose log write was lost (still `pending`) would be marked withdrawn while the remote keeps its tag.
 4. **Reconcile links corrections**: a committed correction always leaves its original with `corrected_by` set (and `delivery.st: withdrawn` when the correction's is), even after a crash between the tag and the log write.
+5. **Tag-only withdrawal checks the remote.** A withdrawal of an entry that does not own its commit (a `"reuse"` replacement) deletes only the entry's own tag, but first checks the remote exactly as an owning withdrawal does: an unreachable remote stops the call, and an own tag already on the remote is refused as published. Without the check, a replacement whose tag push succeeded but whose log write was lost (still `pending`) would be marked withdrawn while the remote keeps its tag.
 
 ## File structure
 
@@ -351,6 +351,7 @@ In `.cp_withdraw_plan()`:
     return(NULL)
   }
   ```
+  *Approved deviation:* the code sets `owned <- .cp_owns_commit(...)`, which is tri-state (TRUE, FALSE, or NA when unreadable); the remote probe and fetch always run; if `isFALSE(owned)` it refuses with class `hvtiRutilities_cp_published` when the entry's own tag is in `refs/remote-tags`, otherwise returns NULL; NA takes the full owned path.
   It must not go before the probe: the shared commit is on the remote through the original's delivery, so the loop below would refuse it, but the replacement's own tag can be on the remote too (pushed, with the log write lost), and only the remote can say so.
 - change the two `stop(caller, "(): the commit of ", ...)` calls (already on the remote; also tagged) to `.cp_withdraw_refuse(caller, "(): the commit of ", ...)` with the same message pieces and no `call. =` argument.
 
@@ -1650,7 +1651,7 @@ git commit -m "feat: study_status() and the push frame show corrections; folder-
   `study_status()` counts corrected and moved checkpoints.
 ```
 
-- [ ] **Step 3: Spec amendments.** Edit the spec so it says what the code does (this plan's "Spec amendments" 1 to 4): §5.1 step 3 reads "Write the `corrected-<n>` tag and commit the correction, then record the replacement as its own transaction"; §5.1's reconciliation paragraph adds the `corrected_by` link and the resume rule; §3.1's refusal paragraph adds the resume exception; §6's withdrawal row adds "records `replaced_by` on the withdrawn entry; no correction entry"; §6.1's last paragraph replaces "use `study_checkpoint()`" with the resume rule. Add to the status line: "Implementation plan: `2026-12-02-checkpoint-correction-plan.md`; four amendments recorded there."
+- [ ] **Step 3: Spec amendments.** Edit the spec so it says what the code does (this plan's "Spec amendments" 1 to 5): §5.1 step 3 reads "Write the `corrected-<n>` tag and commit the correction, then record the replacement as its own transaction"; §5.1's reconciliation paragraph adds the `corrected_by` link and the resume rule; §3.1's refusal paragraph adds the resume exception; §6's withdrawal row adds "records `replaced_by` on the withdrawn entry; no correction entry"; §6.1's last paragraph replaces "use `study_checkpoint()`" with the resume rule. Add to the status line: "Implementation plan: `2026-12-02-checkpoint-correction-plan.md`; five amendments recorded there."
 
 - [ ] **Step 4: Generate and gate**
 
@@ -1673,7 +1674,7 @@ git push -u origin feat/checkpoint-correct
 gh pr create --base main --title "feat: study_checkpoint_correct() and study_checkpoint_carry()"
 ```
 
-The PR body lists the four spec amendments and states that `check-manual` (not a required check) was read.
+The PR body lists the five spec amendments and states that `check-manual` (not a required check) was read.
 
 ## After this plan
 

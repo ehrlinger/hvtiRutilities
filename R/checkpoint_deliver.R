@@ -57,13 +57,27 @@
 # never moved.
 .cp_collides <- function(repo, entry) {
   remote <- .cp_commit_of(repo, paste0("refs/remote-tags/", entry$tag))
-  if (identical(remote, entry$git_commit)) return(FALSE)
+  if (identical(remote, entry$git_commit)) return(!.cp_remote_tag_is(repo, entry))
   if (!is.na(remote)) return(TRUE)
   if (!grepl("^closed-[a-z_]+-[0-9]+$", entry$tag)) return(FALSE)
   others <- .cp_remote_tags(repo)
   others <- others[grepl("^closed-[a-z_]+-[0-9]+$", others) &
                      others != entry$tag]
   any(.cp_seq_of(others) == .cp_seq_of(entry$tag))
+}
+
+# TRUE when the remote tag of the entry's name was made by this entry. Two
+# copies can each add corrected-<n> to the same original commit, so a
+# matching commit is not enough: the tag message must carry the entry's own
+# id. A message with no id line at all (none is written without one) is
+# taken as this entry's, as before.
+.cp_remote_tag_is <- function(repo, entry) {
+  res <- .cp_git(repo, c("for-each-ref", "--format=%(contents)",
+                         paste0("refs/remote-tags/", entry$tag)))
+  if (!res$ok) stop("cannot read remote tag ", entry$tag, ": ", .cp_last(res$out), call. = FALSE)
+  ids <- grep("^(checkpoint|closure|reopening|correction)_id: *[^ ]", res$out, value = TRUE)
+  if (!length(ids)) return(TRUE)
+  .cp_entry_id(entry) %in% gsub("^[a-z_]+: *|['\"]", "", ids)
 }
 
 # The entry as it should be once its local tag matches the log: renumbered
@@ -319,5 +333,7 @@
              git = pick(function(e) e$delivery$git),
              st = pick(function(e) e$delivery$st),
              reason = pick(function(e) e$delivery$reason),
+             corrects = pick(function(e) e$corrects),
+             supersedes = pick(function(e) e$supersedes),
              stringsAsFactors = FALSE)
 }

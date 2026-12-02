@@ -172,6 +172,16 @@
   .cp_head(repo)
 }
 
+# An annotated tag on `commit`, which need not be HEAD: a correction marks
+# the commit of the checkpoint it corrects. Adding a tag changes nothing that
+# was pushed.
+.cp_tag_commit <- function(repo, tag, message, commit) {
+  msg <- .cp_message_file(message)
+  on.exit(unlink(msg), add = TRUE)
+  .cp_git_do(repo, c("tag", "-a", tag, "-F", msg, commit))
+  commit
+}
+
 # Undo a partial checkpoint: drop the tag and put main back where it was. An
 # NA head means the repository had no commits before.
 .cp_rollback <- function(repo, head_before, tag) {

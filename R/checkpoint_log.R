@@ -24,7 +24,9 @@
 }
 
 .cp_entry_id <- function(entry) {
-  .cp_or(entry$checkpoint_id, .cp_or(entry$closure_id, entry$reopening_id))
+  .cp_or(entry$checkpoint_id,
+         .cp_or(entry$closure_id,
+                .cp_or(entry$reopening_id, entry$correction_id)))
 }
 
 # One date, as a Date, a date-time or a "YYYY-MM-DD" string. as.Date() alone read

@@ -375,3 +375,83 @@ test_that("the ref moves are atomic: a failed transaction moves nothing", {
               %in% main)
   expect_true(.cp_is_closed(root))
 })
+
+test_that("an already-published commit is refused with a catchable class", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  root <- make_checkpoint_study(dir)
+  bare <- make_bare_remote(dir)
+  set_study_keys(root, checkpoint = list(remote = bare))
+  cp <- study_checkpoint("abstract_submitted", root = root)
+  entry <- .cp_log_find(root, cp$entry$checkpoint_id)
+  entry$delivery$git <- "pending"   # as if the tag push had failed
+  expect_error(.cp_withdraw_plan(root, .cp_repo_path(root), entry, "t"),
+               class = "hvtiRutilities_cp_published",
+               regexp = "already on the remote")
+})
+
+test_that("withdrawing an entry that shares another's commit deletes only its tag", {
+  skip_if_no_git()
+  local_git_env()
+  root <- make_checkpoint_study(withr::local_tempdir())
+  cp <- study_checkpoint("manuscript_submitted", root = root)
+  repo <- .cp_repo_path(root)
+  # A second entry tagged on the same commit, as a reuse replacement is.
+  e2 <- list(type = "checkpoint", checkpoint_id = "shared-2", st_id = 1267L,
+             kind = "revision_submitted", git_commit = cp$commit,
+             tag = "revision_submitted-1", state = "committed",
+             delivery = list(git = "pending", st = "pending"))
+  .cp_log_append(root, e2)
+  .cp_tag_commit(repo, "revision_submitted-1", .cp_tag_message(e2), cp$commit)
+  suppressMessages(study_checkpoint_withdraw("shared-2", "wrong", root = root))
+  expect_equal(git_out(repo, c("rev-parse", "HEAD")), cp$commit)
+  expect_equal(git_out(repo, c("tag", "-l")), "manuscript_submitted-1")
+  expect_true(.cp_owns_commit(repo, cp$commit, cp$entry$checkpoint_id))
+  expect_false(.cp_owns_commit(repo, cp$commit, "shared-2"))
+})
+
+test_that("a shared commit's replacement tag already on the remote is refused", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  root <- make_checkpoint_study(dir)
+  bare <- make_bare_remote(dir)
+  set_study_keys(root, checkpoint = list(remote = bare))
+  cp <- study_checkpoint("manuscript_submitted", root = root)
+  study_checkpoint_push(root)
+  repo <- .cp_repo_path(root)
+  e2 <- list(type = "checkpoint", checkpoint_id = "shared-3", st_id = 1267L,
+             kind = "revision_submitted", git_commit = cp$commit,
+             tag = "revision_submitted-1", state = "committed",
+             delivery = list(git = "pending", st = "pending"))
+  .cp_log_append(root, e2)
+  .cp_tag_commit(repo, "revision_submitted-1", .cp_tag_message(e2), cp$commit)
+  git_out(repo, c("push", "-q", "origin", "refs/tags/revision_submitted-1"))
+  expect_error(study_checkpoint_withdraw("shared-3", "wrong", root = root),
+               class = "hvtiRutilities_cp_published",
+               regexp = "already on the remote")
+  expect_true("revision_submitted-1" %in% git_out(repo, c("tag", "-l")))
+})
+
+test_that(".cp_owns_commit() is NA when the commit cannot be read", {
+  skip_if_no_git()
+  local_git_env()
+  root <- make_checkpoint_study(withr::local_tempdir())
+  cp <- study_checkpoint("manuscript_submitted", root = root)
+  repo <- .cp_repo_path(root)
+  expect_true(is.na(.cp_owns_commit(repo, strrep("0", 40), "x")))
+  expect_false(.cp_owns_commit(repo, cp$commit, "other-id"))
+})
+
+test_that("an owned commit that another tag names is refused with the class", {
+  skip_if_no_git()
+  local_git_env()
+  root <- make_checkpoint_study(withr::local_tempdir())
+  cp <- study_checkpoint("manuscript_submitted", root = root)
+  repo <- .cp_repo_path(root)
+  .cp_tag_commit(repo, "other-tag-1", "another entry", cp$commit)
+  expect_error(study_checkpoint_withdraw(cp$entry$checkpoint_id, "wrong",
+                                         root = root),
+               class = "hvtiRutilities_cp_published", regexp = "also tagged")
+})
