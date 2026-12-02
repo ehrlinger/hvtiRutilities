@@ -319,6 +319,29 @@ test_that("a corrected-1 clash between two copies renumbers", {
                   c("corrected-1", "corrected-2"))
 })
 
+test_that("two copies correcting one commit renumber, not skip, the second", {
+  skip_if_no_git()
+  local_git_env()
+  dir <- withr::local_tempdir()
+  fx <- pushed_study(dir)
+  copy <- file.path(dir, "copy")
+  dir.create(copy)
+  file.copy(list.files(fx$root, all.files = TRUE, full.names = TRUE, no.. = TRUE),
+            copy, recursive = TRUE)
+  first <- suppressMessages(study_checkpoint_correct(fx$id, "x", action = "void",
+                                                     root = copy))
+  second <- suppressMessages(study_checkpoint_correct(fx$id, "y", action = "void",
+                                                      root = fx$root))
+  expect_setequal(git_out(fx$bare, c("tag", "-l", "corrected-*")),
+                  c("corrected-1", "corrected-2"))
+  expect_identical(first$correction$tag, "corrected-1")
+  expect_identical(second$correction$tag, "corrected-2")
+  expect_identical(second$correction$renumbered_from, "corrected-1")
+  expect_identical(second$correction$delivery$git, "delivered")
+  msg <- git_out(fx$bare, c("for-each-ref", "--format=%(contents)", "refs/tags/corrected-2"))
+  expect_true(any(grepl(second$correction$correction_id, msg, fixed = TRUE)))
+})
+
 test_that("study_status counts a withdrawn entry moved to another ST as moved only", {
   skip_if_no_git()
   local_git_env()
