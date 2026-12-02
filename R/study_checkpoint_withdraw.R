@@ -77,11 +77,6 @@ study_checkpoint_withdraw <- function(id, reason, root = study_root()) {
     stop(caller, "(): no outbox entry with checkpoint_id ", id, call. = FALSE)
   }
   .cp_withdraw_check(entry, id, caller)
-  # The commit comes off main before the log says withdrawn. Interrupted
-  # before main moves, nothing changed and a retry starts over. Interrupted
-  # after, the entry still reads pending, but its commit is off main, so
-  # delivery stops at the not-on-main backstop rather than push it, and a
-  # retry finds nothing left to drop and completes.
   entry <- .cp_withdraw_entry(root, entry, reason, held, caller)
   .hvti_inform("Withdrew ", .cp_or(entry$tag, entry$kind), " (", id,
                "); it will not be delivered.")
@@ -97,13 +92,18 @@ study_checkpoint_withdraw <- function(id, reason, root = study_root()) {
 }
 
 # TRUE when `commit`'s CHECKPOINT.yml names checkpoint `id`: the entry made
-# that snapshot. A reuse replacement tags a commit it does not own.
+# that snapshot. FALSE when it is readable and names a different id (a reuse
+# replacement tags a commit it does not own). NA when it cannot be told: git
+# cannot read the file, or it does not parse or names no id. Callers treat NA
+# as owned, so every check still runs; it never fails open.
 .cp_owns_commit <- function(repo, commit, id) {
   res <- .cp_git(repo, c("show", paste0(commit, ":CHECKPOINT.yml")))
-  if (!res$ok) return(FALSE)
+  if (!res$ok) return(NA)
   meta <- tryCatch(yaml::yaml.load(paste(res$out, collapse = "\n")),
                    error = function(e) NULL)
-  identical(meta$checkpoint_id, id)
+  found <- if (is.list(meta)) meta$checkpoint_id else NULL
+  if (!is.character(found) || length(found) != 1L) return(NA)
+  identical(found, id)
 }
 
 # Everything a withdrawal does once the entry is known to be withdrawable.
@@ -112,7 +112,11 @@ study_checkpoint_withdraw <- function(id, reason, root = study_root()) {
                                extra = list()) {
   repo <- .cp_repo_path(root)
   id <- entry$checkpoint_id
-  # The commit comes off main before the log says withdrawn (see #330).
+  # The commit comes off main before the log says withdrawn. Interrupted
+  # before main moves, nothing changed and a retry starts over. Interrupted
+  # after, the entry still reads pending, but its commit is off main, so
+  # delivery stops at the not-on-main backstop rather than push it, and a
+  # retry finds nothing left to drop and completes (see #330).
   target <- .cp_withdraw_plan(root, repo, entry, caller)
   if (!is.null(target)) .cp_withdraw_drop(root, repo, target)
   .cp_lock_touch(held)
@@ -178,7 +182,10 @@ study_checkpoint_withdraw <- function(id, reason, root = study_root()) {
 }
 
 # The commit on local main that must come off it, or NULL when none is
-# there. The snapshot is found by the checkpoint id in its message as well
+# there. A commit the entry does not own (its CHECKPOINT.yml names another
+# id) never comes off: the remote is still read, and the call stops only when
+# the entry's own tag is already there. NA ownership takes the full path.
+# The snapshot is found by the checkpoint id in its message as well
 # as by the logged commit, since an interrupted delivery replay can leave the
 # log naming the pre-replay commit. Stops when withdrawal cannot be done
 # safely: the remote cannot be read, the remote already holds either commit
@@ -190,9 +197,7 @@ study_checkpoint_withdraw <- function(id, reason, root = study_root()) {
   w <- entry$git_commit
   if (is.null(w) || !.cp_has_repo(repo)) return(NULL)
   id <- entry$checkpoint_id
-  # A commit this entry does not own (a reuse replacement's) stays on main:
-  # only the entry's own tag goes.
-  if (!.cp_owns_commit(repo, w, id)) return(NULL)
+  owned <- .cp_owns_commit(repo, w, id)
   anc <- function(a, b) {
     .cp_git(repo, c("merge-base", "--is-ancestor", a, b))$ok
   }
@@ -220,6 +225,20 @@ study_checkpoint_withdraw <- function(id, reason, root = study_root()) {
       refspecs <- c("+refs/heads/main:refs/remotes/origin/main", refspecs)
     }
     .cp_git_do(repo, c("fetch", "-q", "--no-tags", "origin", refspecs))
+  }
+  if (isFALSE(owned)) {
+    # A commit this entry does not own (a reuse replacement's) stays on main
+    # and is expected to be out: only the entry's own tag goes, and that tag
+    # must not be on the remote already.
+    names <- unique(c(entry$tag, .cp_withdraw_own_tags(repo, id)))
+    pushed <- .cp_git(repo, c("for-each-ref", "--format=%(refname)",
+                              "refs/remote-tags"))
+    hit <- intersect(paste0("refs/remote-tags/", names), pushed$out)
+    if (pushed$ok && length(hit)) {
+      .cp_withdraw_refuse(caller, "(): the tag of ", .cp_or(entry$tag, id),
+                          " is already on the remote and cannot be taken back")
+    }
+    return(NULL)
   }
   origin <- .cp_commit_of(repo, "refs/remotes/origin/main")
   delivered <- Filter(function(e) {
