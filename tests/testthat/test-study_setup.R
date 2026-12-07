@@ -56,21 +56,26 @@ test_that(".renvignore leaves jobs in every folder visible to renv and hides out
   root <- file.path(withr::local_tempdir(), "new-study")
   study_setup(root, "Example study", 42L, renv = FALSE)
   # A job in each folder a template scaffolds into, each naming its own package.
+  # A job whose subject is `run` must not be taken for a run record.
   jobs <- c("00_datasets/bd.a.b.qmd", "40_graphs/hp.a.b.qmd", "50_documents/ar.a.b.qmd",
-            "30_analyses/hm.a.b.runner.R")
-  pkgs <- c("pkgindatasets", "pkgingraphs", "pkgindocuments", "pkginrunner")
-  for (i in seq_along(jobs)) {
-    dir.create(dirname(file.path(root, jobs[i])), recursive = TRUE, showWarnings = FALSE)
-    code <- paste0("library(", pkgs[i], ")")
-    writeLines(if (grepl("[.]qmd$", jobs[i])) c("```{r}", code, "```") else code, file.path(root, jobs[i]))
+            "30_analyses/hm.a.b.runner.R", "30_analyses/hm.run.dead.qmd")
+  pkgs <- c("pkgindatasets", "pkgingraphs", "pkgindocuments", "pkginrunner", "pkginrunsubject")
+  # Code renv would read, in places the file ignores: an archived job and a
+  # SAS-era template copy in upper case.
+  hidden <- c("30_analyses/_archive/hm.a.b.qmd", "40_graphs/TP.PLOT.R")
+  hidden_pkgs <- c("pkginarchive", "pkgintp")
+  write_job <- function(file, pkg) {
+    dir.create(dirname(file.path(root, file)), recursive = TRUE, showWarnings = FALSE)
+    code <- paste0("library(", pkg, ")")
+    writeLines(if (grepl("[.]qmd$", file)) c("```{r}", code, "```") else code, file.path(root, file))
   }
-  # A rendered report naming a package must not count.
-  writeLines("<script>library(pkginoutput)</script>", file.path(root, "40_graphs", "hp.a.b.html"))
+  for (i in seq_along(jobs)) write_job(jobs[i], pkgs[i])
+  for (i in seq_along(hidden)) write_job(hidden[i], hidden_pkgs[i])
   # renv applies .renvignore only below a project root, as snapshot() and status() pass one.
   root <- normalizePath(root)
   found <- renv::dependencies(root, root = root, progress = FALSE, quiet = TRUE)$Package
   expect_true(all(pkgs %in% found))
-  expect_false("pkginoutput" %in% found)
+  expect_false(any(hidden_pkgs %in% found))
 })
 
 test_that("study_setup adopts a legacy layout without replacing files", {
@@ -1175,6 +1180,17 @@ test_that("an existing .renvignore loses the retired folder lines and keeps the 
   again <- study_setup(root, "Study", 42L, adopt = TRUE, cleanup = FALSE, renv = FALSE)
   expect_identical(attr(again, "renvignore_removed"), character(0))
   expect_identical(readLines(file.path(root, ".renvignore")), got)
+})
+
+test_that("a retired folder line typed another way is removed, and the file keeps its mode", {
+  f <- withr::local_tempfile()
+  writeLines(c("graphs", "/documents/", " estimates/ ", "graphsX/", "", "mydir/"), f)
+  skip_on_os("windows") # POSIX mode bits
+  Sys.chmod(f, "664", use_umask = FALSE)
+  removed <- .study_drop_lines(.study_renvignore_retired(), f)
+  expect_setequal(removed, c("graphs", "/documents/", " estimates/ "))
+  expect_identical(readLines(f), c("graphsX/", "", "mydir/"))
+  expect_identical(format(file.info(f)$mode), "664")
 })
 
 test_that("appending to a file with no trailing newline starts a new line", {

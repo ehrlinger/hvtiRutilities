@@ -46,13 +46,18 @@
   invisible(length(add) > 0L)
 }
 
-# Remove the lines of `lines` from the file, exactly as written; every other
-# line is kept in order. Returns the lines removed, character(0) for none.
+# Remove the lines of `lines` from the file; every other line is kept in order.
+# A line matches with surrounding space and a leading or trailing `/` set aside,
+# so a hand-typed `graphs` or `/graphs/` goes with `graphs/`. The file keeps its
+# mode, which a shared study's colleagues rely on to edit it. Returns the lines
+# removed, character(0) for none.
 .study_drop_lines <- function(lines, path) {
   if (!file.exists(path)) return(character(0))
+  key <- function(x) sub("^/", "", sub("/$", "", trimws(x)))
   have <- readLines(path, warn = FALSE)
-  drop <- have %in% lines
+  drop <- key(have) %in% key(lines) & nzchar(key(have))
   if (!any(drop)) return(character(0))
+  mode <- file.info(path)$mode
   tmp <- tempfile(pattern = paste0(".", basename(path), "-"),
                   tmpdir = dirname(path))
   on.exit(unlink(tmp), add = TRUE)
@@ -61,6 +66,7 @@
     stop("could not move the prepared file into place: ", path,
          call. = FALSE)
   }
+  Sys.chmod(path, mode, use_umask = FALSE)
   unique(have[drop])
 }
 
@@ -78,35 +84,36 @@
 # Outputs are ignored by extension, not by folder: jobs are scaffolded into
 # datasets/ (bd), graphs/ (hp, hs, lp) and documents/ (ar), and a folder line
 # would hide their library() calls from renv's dependency scan.
+# renv matches these case-sensitively and takes no [Aa] classes, so each
+# extension is listed lower and upper case: SAS-era studies carry TP.HAZARD.SAS,
+# X.LST and figures as .GIF or .CGM.
 .study_renvignore <- function() {
+  ext <- c(
+    # SAS-side files and documents
+    "sas", "log", "lst", "doc*", "pp*",
+    # reports and figures, current and legacy
+    "html", "htm", "png", "jpg", "jpeg", "gif", "svg", "eps", "ps", "emf",
+    "wmf", "cgm", "pdf", "tif*",
+    # saved estimates and data
+    "rds", "rda", "rdata", "csv", "txt", "dat", "json", "sas7bdat", "sas7bcat",
+    "xpt", "xls*", "parquet", "feather", "zip", "gz"
+  )
   c(
     ".checkpoint/",
     ".quarto/",
     ".Rproj.user/",
     "_archive/",
-    "*.html",
-    "*.png",
-    "*.pdf",
-    "*.tif*",
-    "*.rds",
-    "*.rda",
-    "*.RData",
-    "*.csv",
-    "*.json",
-    "*.sas7bdat",
-    "*.xpt",
-    "*.xls*",
-    "*.parquet",
-    "*.run.*",
-    "*.runner",
     "templates/",
     "old_RF_templates*/",
     "tp.*",
-    "*.sas",
-    "*.log",
-    "*.lst",
-    "*.doc*",
-    "*.pp*"
+    "TP.*",
+    paste0("*.", unique(c(ext, toupper(ext), "RData", "Rdata"))),
+    # A job's run records, by their exact suffixes: `*.run.*` would also hide a
+    # job whose subject or type is `run`, such as hm.run.dead.qmd.
+    "*.run.log",
+    "*.run.yml",
+    "*.run.progress",
+    "*.runner"
   )
 }
 
