@@ -57,7 +57,7 @@ dataset_schema <- function(data) {
     variable = names(data),
     class    = vapply(data, function(x) class(x)[1L], character(1)),
     type     = vapply(data, .sas_type, character(1)),
-    format   = vapply(data, attr_chr, character(1), which = "format.sas"),
+    format   = vapply(data, .sas_format, character(1)),
     label    = vapply(data, attr_chr, character(1), which = "label"),
     row.names = NULL,
     stringsAsFactors = FALSE

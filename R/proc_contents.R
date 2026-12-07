@@ -139,9 +139,15 @@ print.proc_contents <- function(x, ...) {
   if (is.character(x) || is.factor(x)) "Char" else "Num"
 }
 
-## Internal: SAS format attribute, NA when absent
+## Internal: SAS format, NA when absent. haven < 2.6 sets `format.sas`;
+## haven 2.6 keeps it in the S7 `haven_meta` object, whose properties are
+## attributes, so a frame straight from haven::read_sas() is read either way.
 .sas_format <- function(x) {
   fmt <- attr(x, "format.sas", exact = TRUE)
+  if (is.null(fmt)) {
+    fmt <- attr(attr(x, "haven_meta", exact = TRUE), "format", exact = TRUE)
+    if (length(fmt) && (is.na(fmt[1L]) || !nzchar(fmt[1L]))) fmt <- NULL
+  }
   if (is.null(fmt) || length(fmt) == 0L) NA_character_ else as.character(fmt)[1L]
 }
 
