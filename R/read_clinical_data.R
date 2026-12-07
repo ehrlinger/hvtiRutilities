@@ -230,11 +230,36 @@ read_clinical_data <- function(file, convert_types = FALSE, ...,
 
   # Ensure we always return a plain data.frame
   data <- as.data.frame(data)
+  if (identical(ext, "sas7bdat")) data <- .haven_meta_to_attrs(data)
 
   if (convert_types) {
     data <- r_data_types(data, ...)
   }
 
+  data
+}
+
+# haven 2.6.0 moved a SAS column's format from the plain `format.sas`
+# attribute into an S7 `haven_meta` object, on each column and on the frame.
+# arrow drops that object, so a parquet written from the frame fails the
+# identical() round-trip check, and dataset_schema() and proc_contents(),
+# which read `format.sas`, would record no format. Restore `format.sas` from
+# the object and drop it. S7 keeps properties as attributes, so this reads
+# them without depending on S7. A frame from haven < 2.6 passes unchanged.
+.haven_meta_to_attrs <- function(data) {
+  attr(data, "haven_meta") <- NULL
+  for (i in seq_along(data)) {
+    x <- data[[i]]
+    meta <- attr(x, "haven_meta", exact = TRUE)
+    if (is.null(meta)) next
+    fmt <- attr(meta, "format", exact = TRUE)
+    if (is.null(attr(x, "format.sas", exact = TRUE)) &&
+          is.character(fmt) && length(fmt) == 1L && !is.na(fmt) && nzchar(fmt)) {
+      attr(x, "format.sas") <- fmt
+    }
+    attr(x, "haven_meta") <- NULL
+    data[[i]] <- x
+  }
   data
 }
 

@@ -1,3 +1,16 @@
+# hvtiRutilities 1.5.32
+
+* `read_clinical_data()` now reads SAS datasets correctly under haven 2.6.0.
+  haven 2.6.0 moved each column's SAS format from the `format.sas` attribute
+  into an S7 `haven_meta` object, which arrow does not write to parquet. Every
+  SAS registration (`register_data()`, `update_manifest()`) and every cached
+  read (`read_built()`) failed the parquet round-trip check, and
+  `dataset_schema()` and `proc_contents()` recorded no SAS formats. The reader
+  now restores `format.sas` from that object and drops it. Under haven 2.6.0
+  the restored format includes its width (`BEST12` where haven 2.5.5 gave
+  `BEST`), so a schema sidecar written under 2.6.0 can differ in that column
+  from one written under 2.5.5.
+
 # hvtiRutilities 1.5.31
 
 * New `study_checkpoint_withdraw()` stops a checkpoint recorded in the wrong
