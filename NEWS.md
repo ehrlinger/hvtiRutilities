@@ -10,6 +10,9 @@
   the restored format includes its width (`BEST12` where haven 2.5.5 gave
   `BEST`), so a schema sidecar written under 2.6.0 can differ in that column
   from one written under 2.5.5.
+* `dataset_schema()` and `proc_contents()` also read a SAS format from haven
+  2.6.0's `haven_meta` object when `format.sas` is absent, so a frame passed
+  straight from `haven::read_sas()` reports its formats too.
 
 # hvtiRutilities 1.5.31
 

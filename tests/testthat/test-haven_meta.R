@@ -67,3 +67,23 @@ test_that("read_clinical_data() under haven >= 2.6 returns format.sas, no haven_
   arrow::write_parquet(d, pq)
   expect_true(hvtiRutilities:::.verify_parquet_roundtrip(d, pq))
 })
+
+test_that("dataset_schema() and proc_contents() read a haven 2.6 format directly", {
+  # A frame straight from haven::read_sas(), not through read_clinical_data().
+  d <- with_meta()
+  s <- dataset_schema(d)
+  expect_identical(s$format, c("$8", "BEST12"))
+  expect_identical(hvtiRutilities:::.sas_format(d$age), "BEST12")
+  vars <- proc_contents(d)$variables
+  expect_identical(vars$format[match(c("ccfid", "age"), vars$variable)], c("$8", "BEST12"))
+})
+
+test_that(".sas_format() prefers format.sas and keeps its value as given", {
+  x <- 1:2
+  attr(x, "format.sas") <- ""
+  attr(x, "haven_meta") <- fake_meta("BEST12")
+  expect_identical(hvtiRutilities:::.sas_format(x), "")
+  y <- 1:2
+  attr(y, "haven_meta") <- fake_meta("")
+  expect_identical(hvtiRutilities:::.sas_format(y), NA_character_)
+})
