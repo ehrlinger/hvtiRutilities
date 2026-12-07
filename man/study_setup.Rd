@@ -92,7 +92,9 @@ An object of class \code{"study_status"}, returned visibly. With
 files, the \code{removed_dirs} folders and the \code{left} files and
 folders cleanup could not remove, all relative to the root.
 With \code{renv = TRUE} it carries a \code{"renv"} attribute,
-\code{"initialized"}, \code{"retained"} or \code{"repaired"}.
+\code{"initialized"}, \code{"retained"} or \code{"repaired"}. It always carries a
+\code{"renvignore_removed"} attribute: the retired folder lines removed
+from an existing \code{.renvignore}, \code{character(0)} when there were none.
 }
 \description{
 The usual entry point is \code{hvtiR::setup()}. Creates the numbered directory structure for a new study and writes an
@@ -107,6 +109,14 @@ When the root holds no \code{.Rproj} file, one named for the root
 directory is written, so that opening the project and
 \code{\link[=study_root]{study_root()}} agree on the study root. An existing project is
 left unchanged.
+
+\code{.renvignore} ignores outputs (reports, figures, saved estimates, data)
+by extension, so renv still reads every job, wherever it sits. An existing
+\code{.renvignore} gains the lines it lacks and keeps its own. The one exception
+is the folder lines this function used to write (\verb{datasets/},
+\verb{graphs/}, \verb{documents/}, \verb{estimates/} and their numbered forms), which hid
+the jobs scaffolded into those folders: they are removed, and named in the
+\code{"renvignore_removed"} attribute. One of them typed by hand is removed too.
 
 With \code{cleanup = TRUE}, the template copies a legacy study carries are
 deleted before anything else reads the study, anywhere in it: every file

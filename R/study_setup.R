@@ -29,7 +29,8 @@
 }
 
 # Append the lines of `lines` not already in the file, exactly; create it if
-# absent. A user's own lines are never reordered or removed.
+# absent. A user's own lines are never reordered or removed here; the retired
+# defaults are removed separately, by .study_drop_lines().
 .study_append_lines_missing <- function(lines, path) {
   have <- if (file.exists(path)) readLines(path, warn = FALSE) else character(0)
   add <- setdiff(lines, have)
@@ -45,19 +46,59 @@
   invisible(length(add) > 0L)
 }
 
+# Remove the lines of `lines` from the file, exactly as written; every other
+# line is kept in order. Returns the lines removed, character(0) for none.
+.study_drop_lines <- function(lines, path) {
+  if (!file.exists(path)) return(character(0))
+  have <- readLines(path, warn = FALSE)
+  drop <- have %in% lines
+  if (!any(drop)) return(character(0))
+  tmp <- tempfile(pattern = paste0(".", basename(path), "-"),
+                  tmpdir = dirname(path))
+  on.exit(unlink(tmp), add = TRUE)
+  writeLines(have[!drop], tmp)
+  if (!file.rename(tmp, path)) {
+    stop("could not move the prepared file into place: ", path,
+         call. = FALSE)
+  }
+  unique(have[drop])
+}
+
 .renv_installed <- function() requireNamespace("renv", quietly = TRUE)
 
+# The folder lines .study_renvignore() wrote before outputs were ignored by
+# extension. study_setup() removes them from an existing .renvignore: they hid
+# the jobs scaffolded into those folders from renv. They are this package's
+# own lines, but an analyst who typed one of them loses it too.
+.study_renvignore_retired <- function() {
+  c("00_datasets/", "datasets/", "40_graphs/", "graphs/",
+    "50_documents/", "documents/", "90_estimates/", "estimates/")
+}
+
+# Outputs are ignored by extension, not by folder: jobs are scaffolded into
+# datasets/ (bd), graphs/ (hp, hs, lp) and documents/ (ar), and a folder line
+# would hide their library() calls from renv's dependency scan.
 .study_renvignore <- function() {
   c(
     ".checkpoint/",
-    "00_datasets/",
-    "datasets/",
-    "40_graphs/",
-    "graphs/",
-    "50_documents/",
-    "documents/",
-    "90_estimates/",
-    "estimates/",
+    ".quarto/",
+    ".Rproj.user/",
+    "_archive/",
+    "*.html",
+    "*.png",
+    "*.pdf",
+    "*.tif*",
+    "*.rds",
+    "*.rda",
+    "*.RData",
+    "*.csv",
+    "*.json",
+    "*.sas7bdat",
+    "*.xpt",
+    "*.xls*",
+    "*.parquet",
+    "*.run.*",
+    "*.runner",
     "templates/",
     "old_RF_templates*/",
     "tp.*",
@@ -430,6 +471,14 @@
 #' [study_root()] agree on the study root. An existing project is
 #' left unchanged.
 #'
+#' `.renvignore` ignores outputs (reports, figures, saved estimates, data)
+#' by extension, so renv still reads every job, wherever it sits. An existing
+#' `.renvignore` gains the lines it lacks and keeps its own. The one exception
+#' is the folder lines this function used to write (`datasets/`,
+#' `graphs/`, `documents/`, `estimates/` and their numbered forms), which hid
+#' the jobs scaffolded into those folders: they are removed, and named in the
+#' `"renvignore_removed"` attribute. One of them typed by hand is removed too.
+#'
 #' With `cleanup = TRUE`, the template copies a legacy study carries are
 #' deleted before anything else reads the study, anywhere in it: every file
 #' whose name starts with `tp.`, every `binder.summaries.doc`, every
@@ -535,7 +584,9 @@
 #'   files, the `removed_dirs` folders and the `left` files and
 #'   folders cleanup could not remove, all relative to the root.
 #'   With `renv = TRUE` it carries a `"renv"` attribute,
-#'   `"initialized"`, `"retained"` or `"repaired"`.
+#'   `"initialized"`, `"retained"` or `"repaired"`. It always carries a
+#'   `"renvignore_removed"` attribute: the retired folder lines removed
+#'   from an existing `.renvignore`, `character(0)` when there were none.
 #'
 #' @seealso [study_status()], [study_config()],
 #'   [study_dir()]
@@ -760,6 +811,10 @@ study_setup <- function(root = NULL, study, study_tracker_id = NULL,
     "RENV_CONFIG_CACHE_SYMLINKS=FALSE",
     file.path(root, ".Renviron")
   )
+  renvignore_removed <- .study_drop_lines(
+    .study_renvignore_retired(),
+    file.path(root, ".renvignore")
+  )
   .study_append_lines_missing(
     .study_renvignore(),
     file.path(root, ".renvignore")
@@ -784,5 +839,6 @@ study_setup <- function(root = NULL, study, study_tracker_id = NULL,
   status <- study_status(root)
   attr(status, "cleanup") <- cleaned
   attr(status, "renv") <- renv_state
+  attr(status, "renvignore_removed") <- renvignore_removed
   status
 }
