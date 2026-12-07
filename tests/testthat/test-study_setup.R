@@ -44,9 +44,38 @@ test_that("study_setup creates missing environment files", {
   )
   ignore <- readLines(file.path(root, ".renvignore"))
   expect_true(".checkpoint/" %in% ignore)
-  expect_true(all(c("00_datasets/", "datasets/", "40_graphs/", "graphs/",
-                    "90_estimates/", "estimates/", "templates/") %in%
-                    ignore))
+  expect_true(all(c("templates/", "*.html", "*.png", "*.rds", ".quarto/") %in% ignore))
+  # No folder a template scaffolds a job into is ignored wholesale.
+  expect_false(any(c("00_datasets/", "datasets/", "40_graphs/", "graphs/",
+                     "50_documents/", "documents/", "90_estimates/",
+                     "estimates/") %in% ignore))
+})
+
+test_that(".renvignore leaves jobs in every folder visible to renv and hides outputs", {
+  skip_if_not_installed("renv")
+  root <- file.path(withr::local_tempdir(), "new-study")
+  study_setup(root, "Example study", 42L, renv = FALSE)
+  # A job in each folder a template scaffolds into, each naming its own package.
+  # A job whose subject is `run` must not be taken for a run record.
+  jobs <- c("00_datasets/bd.a.b.qmd", "40_graphs/hp.a.b.qmd", "50_documents/ar.a.b.qmd",
+            "30_analyses/hm.a.b.runner.R", "30_analyses/hm.run.dead.qmd")
+  pkgs <- c("pkgindatasets", "pkgingraphs", "pkgindocuments", "pkginrunner", "pkginrunsubject")
+  # Code renv would read, in places the file ignores: an archived job and a
+  # SAS-era template copy in upper case.
+  hidden <- c("30_analyses/_archive/hm.a.b.qmd", "40_graphs/TP.PLOT.R")
+  hidden_pkgs <- c("pkginarchive", "pkgintp")
+  write_job <- function(file, pkg) {
+    dir.create(dirname(file.path(root, file)), recursive = TRUE, showWarnings = FALSE)
+    code <- paste0("library(", pkg, ")")
+    writeLines(if (grepl("[.]qmd$", file)) c("```{r}", code, "```") else code, file.path(root, file))
+  }
+  for (i in seq_along(jobs)) write_job(jobs[i], pkgs[i])
+  for (i in seq_along(hidden)) write_job(hidden[i], hidden_pkgs[i])
+  # renv applies .renvignore only below a project root, as snapshot() and status() pass one.
+  root <- normalizePath(root)
+  found <- renv::dependencies(root, root = root, progress = FALSE, quiet = TRUE)$Package
+  expect_true(all(pkgs %in% found))
+  expect_false(any(hidden_pkgs %in% found))
 })
 
 test_that("study_setup adopts a legacy layout without replacing files", {
@@ -1134,6 +1163,34 @@ test_that("an existing .renvignore gains the new lines and keeps the user's", {
   expect_identical(got[1:2], c("templates/", "mydir/"))
   expect_setequal(got, union(c("templates/", "mydir/"), .study_renvignore()))
   expect_false(anyDuplicated(got) > 0L)
+})
+
+test_that("an existing .renvignore loses the retired folder lines and keeps the user's", {
+  root <- withr::local_tempdir()
+  # As an older study_setup() wrote it, with the analyst's own lines between.
+  writeLines(c(".checkpoint/", "00_datasets/", "datasets/", "mydir/", "40_graphs/", "graphs/",
+               "50_documents/", "documents/", "90_estimates/", "estimates/", "templates/", "# note"),
+             file.path(root, ".renvignore"))
+  status <- study_setup(root, "Study", 42L, adopt = TRUE, cleanup = FALSE, renv = FALSE)
+  got <- readLines(file.path(root, ".renvignore"))
+  expect_false(any(.study_renvignore_retired() %in% got))
+  expect_identical(got[1:4], c(".checkpoint/", "mydir/", "templates/", "# note"))
+  expect_setequal(attr(status, "renvignore_removed"), .study_renvignore_retired())
+  # A second run finds nothing to remove and changes nothing.
+  again <- study_setup(root, "Study", 42L, adopt = TRUE, cleanup = FALSE, renv = FALSE)
+  expect_identical(attr(again, "renvignore_removed"), character(0))
+  expect_identical(readLines(file.path(root, ".renvignore")), got)
+})
+
+test_that("a retired folder line typed another way is removed, and the file keeps its mode", {
+  f <- withr::local_tempfile()
+  writeLines(c("graphs", "/documents/", " estimates/ ", "graphsX/", "", "mydir/"), f)
+  skip_on_os("windows") # POSIX mode bits
+  Sys.chmod(f, "664", use_umask = FALSE)
+  removed <- .study_drop_lines(.study_renvignore_retired(), f)
+  expect_setequal(removed, c("graphs", "/documents/", " estimates/ "))
+  expect_identical(readLines(f), c("graphsX/", "", "mydir/"))
+  expect_identical(format(file.info(f)$mode), "664")
 })
 
 test_that("appending to a file with no trailing newline starts a new line", {
