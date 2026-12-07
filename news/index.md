@@ -1,5 +1,33 @@
 # Changelog
 
+## hvtiRutilities 1.5.32
+
+- [`read_clinical_data()`](https://ehrlinger.github.io/hvtiRutilities/reference/read_clinical_data.md)
+  now reads SAS datasets correctly under haven 2.6.0. haven 2.6.0 moved
+  each column’s SAS format from the `format.sas` attribute into an S7
+  `haven_meta` object, which arrow does not write to parquet. Every SAS
+  registration
+  ([`register_data()`](https://ehrlinger.github.io/hvtiRutilities/reference/register_data.md),
+  [`update_manifest()`](https://ehrlinger.github.io/hvtiRutilities/reference/update_manifest.md))
+  and every cached read
+  ([`read_built()`](https://ehrlinger.github.io/hvtiRutilities/reference/read_built.md))
+  failed the parquet round-trip check, and
+  [`dataset_schema()`](https://ehrlinger.github.io/hvtiRutilities/reference/dataset_schema.md)
+  and
+  [`proc_contents()`](https://ehrlinger.github.io/hvtiRutilities/reference/proc_contents.md)
+  recorded no SAS formats. The reader now restores `format.sas` from
+  that object and drops it. Under haven 2.6.0 the restored format
+  includes its width (`BEST12` where haven 2.5.5 gave `BEST`), so a
+  schema sidecar written under 2.6.0 can differ in that column from one
+  written under 2.5.5.
+- [`dataset_schema()`](https://ehrlinger.github.io/hvtiRutilities/reference/dataset_schema.md)
+  and
+  [`proc_contents()`](https://ehrlinger.github.io/hvtiRutilities/reference/proc_contents.md)
+  also read a SAS format from haven 2.6.0’s `haven_meta` object when
+  `format.sas` is absent, so a frame passed straight from
+  [`haven::read_sas()`](https://haven.tidyverse.org/reference/read_sas.html)
+  reports its formats too.
+
 ## hvtiRutilities 1.5.31
 
 - New
