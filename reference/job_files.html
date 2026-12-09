@@ -115,7 +115,11 @@ and is not listed.</p>
 <p>A <code>scaffolded</code> name, <code>&lt;subject&gt;-&lt;type&gt;-&lt;prefix&gt;[-&lt;qualifier&gt;].qmd</code>
 as written by <code>hvtiRtemplates::add_job()</code>, is parsed with its
 qualifier. So is the template-first form,
-<code>&lt;prefix&gt;[.&lt;qualifier&gt;].&lt;subject&gt;.&lt;type&gt;.qmd</code>. The <code>-runner.R</code>
+<code>&lt;prefix&gt;[.&lt;qualifier&gt;].&lt;subject&gt;.&lt;type&gt;.qmd</code>, but only for a file whose
+<code>SUBJECT &lt;- "..."</code> and <code>TYPE &lt;- "..."</code> lines name that subject and type,
+as <code>add_job()</code> writes them. Without them the name is an R job named the
+legacy way, and <code>dp.spaghetti.echo.qmd</code> keeps <code>spaghetti.echo</code> as its
+qualifiers. The <code>-runner.R</code>
 (or <code>.runner.R</code>) that <code>add_job()</code> writes beside some reports
 takes the report's <code>stem</code>, so it counts as a file of that job rather
 than as a second job.</p>
