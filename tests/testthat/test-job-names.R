@@ -185,18 +185,58 @@ test_that("SAS-era dotted names stay legacy", {
   expect_equal(out$naming, rep("legacy", 4))
 })
 
+# add_job() writes the subject and type into the job and its runner.
+write_declared <- function(dir, file, subject, type) {
+  writeLines(c("# a job", sprintf("SUBJECT <- \"%s\"", subject), sprintf("TYPE    <- \"%s\"", type)),
+             file.path(dir, file))
+}
+
 test_that("a template-first runner takes its report's stem in job_files()", {
   root <- withr::local_tempdir()
-  dir.create(file.path(root, "alpha", "analyses"), recursive = TRUE)
-  file.create(file.path(root, "alpha", "analyses", c("bl.death.boot.qmd", "bl.death.boot.runner.R")))
+  d <- file.path(root, "alpha", "analyses")
+  dir.create(d, recursive = TRUE)
+  for (f in c("bl.death.boot.qmd", "bl.death.boot.runner.R")) write_declared(d, f, "death", "boot")
   files <- job_files(root)
   expect_identical(unique(files$stem[files$naming %in% "scaffolded"]), "bl.death.boot")
 })
 
-test_that("old dotted names of the template-first shape are now read as scaffolded (accepted tradeoff)", {
-  # dp.spaghetti.echo.qmd was a legacy name with qualifiers (spaghetti, echo). A known prefix
-  # plus three or four dot-fields is now claimed as scaffolded, so the legacy
-  # qualifier fields are gone. The maintainer accepted this on 2026-10.
+test_that("job_files() reads a dotted R job as template-first only when it declares that subject and type (#200)", {
+  # The census over /studies on 2026-12-09: 721 legacy R ports such as
+  # dp.spaghetti.echo.qmd had lost their last two qualifiers to subject.type.
+  root <- withr::local_tempdir()
+  d <- file.path(root, "alpha", "graphs")
+  dir.create(d, recursive = TRUE)
+  writeLines("library(ggplot2)", file.path(d, "dp.spaghetti.echo.qmd"))           # an R port, nothing declared
+  writeLines("x <- 1", file.path(d, "dp.trends.mortality.km.qmd"))                 # likewise, four fields
+  write_declared(d, "dp.trends.cohort.eda.qmd", "cohort", "eda")                  # add_job's form
+  write_declared(d, "rf.dead.forest.qmd", "dead", "vimp")                         # declares another type
+  files <- job_files(root)
+  files <- files[order(files$path), ]
+  by <- split(files, basename(files$path))
+
+  expect_equal(by[["dp.spaghetti.echo.qmd"]]$naming, "legacy")
+  expect_equal(by[["dp.spaghetti.echo.qmd"]]$qualifiers, "spaghetti.echo")
+  expect_equal(by[["dp.trends.mortality.km.qmd"]]$naming, "legacy")
+  expect_equal(by[["dp.trends.mortality.km.qmd"]]$qualifiers, "trends.mortality.km")
+  expect_equal(by[["dp.trends.cohort.eda.qmd"]]$naming, "scaffolded")
+  expect_equal(by[["dp.trends.cohort.eda.qmd"]]$qualifiers, "trends")
+  expect_equal(by[["rf.dead.forest.qmd"]]$naming, "legacy")
+  expect_equal(by[["rf.dead.forest.qmd"]]$qualifiers, "dead.forest")
+})
+
+test_that("a job declaring its subject or type twice, or unreadable, is read the legacy way", {
+  d <- withr::local_tempdir()
+  writeLines(c("SUBJECT <- \"dead\"", "SUBJECT <- \"dead\"", "TYPE <- \"hz\""), file.path(d, "hm.dead.hz.qmd"))
+  expect_false(hvtiRutilities:::.job_declares(file.path(d, "hm.dead.hz.qmd"), "dead", "hz"))
+  expect_false(hvtiRutilities:::.job_declares(file.path(d, "missing.qmd"), "dead", "hz"))
+  write_declared(d, "hm.dead.hz.qmd", "dead", "hz")
+  expect_true(hvtiRutilities:::.job_declares(file.path(d, "hm.dead.hz.qmd"), "dead", "hz"))
+})
+
+test_that("from the name alone, old dotted names of the template-first shape read as scaffolded", {
+  # dp.spaghetti.echo.qmd is a legacy name with qualifiers (spaghetti, echo).
+  # Given only names, a known prefix plus three or four dot-fields is claimed
+  # as scaffolded. job_files() passes the files too, and they settle it (#200).
   out <- hvtiRutilities:::.job_name_fields(c("dp.spaghetti.echo.qmd", "bd.death.hz.qmd"))
   expect_equal(out$naming, rep("scaffolded", 2))
   expect_equal(out$qualifier1, c(NA_character_, NA_character_))

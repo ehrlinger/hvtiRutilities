@@ -1,0 +1,1 @@
+* `job_files()` and `job_census()` read a dotted R job such as `dp.spaghetti.echo.qmd` as `hvtiRtemplates::add_job()`'s `<prefix>[.<qualifier>].<subject>.<type>.qmd` form only when the file declares that `SUBJECT` and `TYPE`. A census over `/studies` found 721 legacy R jobs in 139 studies that had lost their last two qualifiers to the name-only reading (#200).
