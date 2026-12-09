@@ -1,0 +1,1 @@
+* `job_files()` and `job_census()` no longer stop with "invalid multibyte string" on a file name that is not valid in the session encoding. The `.checkpoint`/`.git` prune ran before such names were escaped.

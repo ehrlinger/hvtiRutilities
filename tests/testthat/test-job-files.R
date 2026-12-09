@@ -500,6 +500,26 @@ test_that("the sanitiser stays non-fatal when warnings are errors", {
   expect_equal(nrow(res), 1L)
 })
 
+test_that("a sweep survives an invalid file name in a UTF-8 session", {
+  # The .checkpoint/.git prune slices every path with substring(), which stops
+  # with "invalid multibyte string" on a Latin-1 name, so the escape must come
+  # first. A census over /studies hit this on 2026-12-09 (a 0xf2 byte). Only
+  # a file system that stores raw bytes can hold such a name: APFS refuses
+  # it, so this runs on the Linux CI runners and skips on macOS.
+  skip_if_not(l10n_info()[["UTF-8"]], "the session is not UTF-8")
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, "alpha", "distributions"), recursive = TRUE)
+  bad <- rawToChar(as.raw(c(0x68, 0x7a, 0x2e, 0xf2, 0x2e, 0x6c, 0x73, 0x74)))
+  made <- suppressWarnings(file.create(file.path(d, "alpha", "distributions", bad)))
+  skip_if_not(isTRUE(made), "this file system refuses a name that is not valid UTF-8")
+  file.create(file.path(d, "alpha", "distributions", "hz.dead.lst"))
+
+  expect_no_error(res <- job_files(d))
+  expect_equal(nrow(res), 2L)
+  expect_true(any(grepl("<f2>", res$path, fixed = TRUE)))
+  expect_setequal(res$study, "alpha")
+})
+
 test_that("a scaffolded job and its runner count as one job (#170)", {
   root <- file.path(withr::local_tempdir(), "studies")
   s <- file.path(root, "demo_study")

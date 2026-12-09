@@ -266,6 +266,11 @@ job_files <- function(roots) {
     # return directories at all.
     paths <- list.files(r, recursive = TRUE, full.names = TRUE,
                         all.files = TRUE, no.. = TRUE)
+    # Escape invalid bytes first: substring() and strsplit() below stop on a
+    # name that is not valid in the session encoding ("invalid multibyte
+    # string"), which is what a Latin-1 file name on the share did to a
+    # census over /studies on 2026-12-09.
+    paths <- .sanitize_paths(paths)
     # A study's .checkpoint/repo mirror and any .git directory hold copies
     # and internals, not study files; left in, the mirror is attributed as a
     # second, phantom study. Pruned by path component, as .status_files()
@@ -275,7 +280,6 @@ job_files <- function(roots) {
     paths <- paths[!vapply(parts, function(p) any(p %in% c(".checkpoint", ".git")),
                            logical(1))]
     if (!length(paths)) return(NULL)
-    paths <- .sanitize_paths(paths)
 
     base <- basename(paths)
     fields <- .job_name_fields(base)
