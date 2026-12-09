@@ -44,7 +44,11 @@
 # every folder, which is the error this change exists to undo. Naming the
 # fields is a separate, curated step that dispatches on `folder`; see
 # hvtiRtemplates dev/specs/2026-09-02-per-folder-naming-parse-design.md.
-.job_name_fields <- function(basenames) {
+#
+# `paths`, when given, are the files the basenames name, and they settle the
+# template-first form (below) by its content. Without them the form is read
+# from the name alone.
+.job_name_fields <- function(basenames, paths = NULL) {
   n <- length(basenames)
   naming <- rep(NA_character_, n)
   prefix <- rep(NA_character_, n)
@@ -81,14 +85,28 @@
 
   # <prefix>[.<qualifier>].<subject>.<type>.qmd, add_job()'s form since
   # 2026-10, and its .runner.R. No field contains a period, so three fields is
-  # a template with no qualifier and four is one with a qualifier: the count
-  # settles it without the template catalog, which lives in hvtiRtemplates.
-  # Claimed only for a known prefix, and before `legacy`, which would otherwise
-  # read any dotted name as a SAS-era job.
-  dotted <- paste0("^([A-Za-z0-9]+)(?:[.]([A-Za-z0-9_]+))?[.][A-Za-z0-9_]+[.][A-Za-z0-9_]+",
+  # a template with no qualifier and four is one with a qualifier. Claimed only
+  # for a known prefix, and before `legacy`, which would otherwise read any
+  # dotted name as a SAS-era job.
+  #
+  # The name alone cannot tell this form from an R port named the legacy way:
+  # dp.spaghetti.echo.qmd is a dp job with two qualifiers, not subject
+  # spaghetti and type echo. A census over /studies on 2026-12-09 found 721
+  # such names in 139 studies, which the name-only reading stripped of their
+  # last two qualifiers (#200). add_job() writes the subject and type into the
+  # job as `SUBJECT <- "..."` and `TYPE <- "..."`, runner included, so when
+  # the file is at hand the form is claimed only where those lines name the
+  # same subject and type as the file name.
+  dotted <- paste0("^([A-Za-z0-9]+)(?:[.]([A-Za-z0-9_]+))?[.]([A-Za-z0-9_]+)[.]([A-Za-z0-9_]+)",
                    "(?:[.]qmd|[.]runner[.]R)$")
   dot_hit <- is.na(naming) & grepl(dotted, stripped, perl = TRUE) &
     sub(dotted, "\\1", stripped, perl = TRUE) %in% known
+  if (!is.null(paths) && any(dot_hit)) {
+    dot_hit[dot_hit] <- mapply(.job_declares, paths[dot_hit],
+                               sub(dotted, "\\3", stripped[dot_hit], perl = TRUE),
+                               sub(dotted, "\\4", stripped[dot_hit], perl = TRUE),
+                               USE.NAMES = FALSE)
+  }
   naming[dot_hit] <- "scaffolded"
   prefix[dot_hit] <- sub(dotted, "\\1", stripped[dot_hit], perl = TRUE)
 
@@ -131,6 +149,20 @@
     n_qualifiers = vapply(quals, length, integer(1)),
     stringsAsFactors = FALSE
   )
+}
+
+# Does this job file declare exactly one SUBJECT and one TYPE, with these
+# values, as add_job() writes them? A file that cannot be read declares
+# nothing, so its name is read the legacy way. Bytes, not characters: a job
+# file in another encoding must not stop the sweep.
+.job_declares <- function(path, subject, type) {
+  lines <- tryCatch(suppressWarnings(readLines(path, n = 2000L, warn = FALSE)),
+                    error = function(e) character(0))
+  value <- function(field) {
+    re <- paste0("^", field, "\\s*<-\\s*\"([A-Za-z0-9_]+)\"")
+    sub(re, "\\1", grep(re, lines, value = TRUE, useBytes = TRUE), useBytes = TRUE)
+  }
+  identical(value("SUBJECT"), subject) && identical(value("TYPE"), type)
 }
 
 # The dot-fields of a legacy name between the prefix and the extension.

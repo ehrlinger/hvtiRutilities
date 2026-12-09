@@ -48,7 +48,11 @@ and is not listed.
 A \code{scaffolded} name, \verb{<subject>-<type>-<prefix>[-<qualifier>].qmd}
 as written by \code{hvtiRtemplates::add_job()}, is parsed with its
 qualifier. So is the template-first form,
-\verb{<prefix>[.<qualifier>].<subject>.<type>.qmd}. The \code{-runner.R}
+\verb{<prefix>[.<qualifier>].<subject>.<type>.qmd}, but only for a file whose
+\code{SUBJECT <- "..."} and \code{TYPE <- "..."} lines name that subject and type,
+as \code{add_job()} writes them. Without them the name is an R job named the
+legacy way, and \code{dp.spaghetti.echo.qmd} keeps \code{spaghetti.echo} as its
+qualifiers. The \code{-runner.R}
 (or \code{.runner.R}) that \code{add_job()} writes beside some reports
 takes the report's \code{stem}, so it counts as a file of that job rather
 than as a second job.

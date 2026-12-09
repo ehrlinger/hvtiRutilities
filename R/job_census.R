@@ -175,7 +175,11 @@
 #' A `scaffolded` name, `<subject>-<type>-<prefix>[-<qualifier>].qmd`
 #' as written by `hvtiRtemplates::add_job()`, is parsed with its
 #' qualifier. So is the template-first form,
-#' `<prefix>[.<qualifier>].<subject>.<type>.qmd`. The `-runner.R`
+#' `<prefix>[.<qualifier>].<subject>.<type>.qmd`, but only for a file whose
+#' `SUBJECT <- "..."` and `TYPE <- "..."` lines name that subject and type,
+#' as `add_job()` writes them. Without them the name is an R job named the
+#' legacy way, and `dp.spaghetti.echo.qmd` keeps `spaghetti.echo` as its
+#' qualifiers. The `-runner.R`
 #' (or `.runner.R`) that `add_job()` writes beside some reports
 #' takes the report's `stem`, so it counts as a file of that job rather
 #' than as a second job.
@@ -282,7 +286,7 @@ job_files <- function(roots) {
     if (!length(paths)) return(NULL)
 
     base <- basename(paths)
-    fields <- .job_name_fields(base)
+    fields <- .job_name_fields(base, paths)
     place <- .job_placement_rel(paths, r)
 
     # study "." means the taxonomy folder was the first component under the
