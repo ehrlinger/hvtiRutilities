@@ -520,6 +520,28 @@ test_that("a sweep survives an invalid file name in a UTF-8 session", {
   expect_setequal(res$study, "alpha")
 })
 
+test_that("a job under a directory with an invalid name is read from its real path (#200)", {
+  # The escaped path names no file, so the SUBJECT/TYPE check must read the
+  # walked path. Read from the escaped one, this job fell back to legacy and
+  # its runner stopped pairing with it. Needs a file system that stores raw
+  # bytes: it runs on Linux and skips on macOS.
+  skip_if_not(l10n_info()[["UTF-8"]], "the session is not UTF-8")
+  root <- withr::local_tempdir()
+  bad <- rawToChar(as.raw(c(0x72, 0xf2, 0x6e)))
+  d <- file.path(root, "alpha", "analyses", bad)
+  made <- suppressWarnings(dir.create(d, recursive = TRUE))
+  skip_if_not(isTRUE(made), "this file system refuses a name that is not valid UTF-8")
+  for (f in c("hm.dead.hz.qmd", "hm.dead.hz.runner.R")) {
+    writeLines(c("SUBJECT <- \"dead\"", "TYPE    <- \"hz\""), file.path(d, f))
+  }
+
+  res <- job_files(root)
+  expect_equal(nrow(res), 2L)
+  expect_true(all(grepl("<f2>", res$path, fixed = TRUE)))
+  expect_equal(res$naming, c("scaffolded", "scaffolded"))
+  expect_equal(unique(res$stem), "hm.dead.hz")
+})
+
 test_that("a scaffolded job and its runner count as one job (#170)", {
   root <- file.path(withr::local_tempdir(), "studies")
   s <- file.path(root, "demo_study")

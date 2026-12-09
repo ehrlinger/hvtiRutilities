@@ -268,25 +268,27 @@ job_files <- function(roots) {
     #
     # dir.exists() was belt-and-braces: list.files(recursive = TRUE) does not
     # return directories at all.
-    paths <- list.files(r, recursive = TRUE, full.names = TRUE,
-                        all.files = TRUE, no.. = TRUE)
+    raw <- list.files(r, recursive = TRUE, full.names = TRUE,
+                      all.files = TRUE, no.. = TRUE)
     # Escape invalid bytes first: substring() and strsplit() below stop on a
     # name that is not valid in the session encoding ("invalid multibyte
     # string"), which is what a Latin-1 file name on the share did to a
-    # census over /studies on 2026-12-09.
-    paths <- .sanitize_paths(paths)
+    # census over /studies on 2026-12-09. The escaped form names no file, so
+    # `raw` keeps the walked paths for reading a job's content.
+    paths <- .sanitize_paths(raw)
     # A study's .checkpoint/repo mirror and any .git directory hold copies
     # and internals, not study files; left in, the mirror is attributed as a
     # second, phantom study. Pruned by path component, as .status_files()
     # prunes its excluded directories.
     rel <- substring(paths, nchar(sub("[/\\\\]+$", "", r)) + 2L)
     parts <- strsplit(rel, "[/\\\\]")
-    paths <- paths[!vapply(parts, function(p) any(p %in% c(".checkpoint", ".git")),
-                           logical(1))]
+    keep <- !vapply(parts, function(p) any(p %in% c(".checkpoint", ".git")), logical(1))
+    paths <- paths[keep]
+    raw <- raw[keep]
     if (!length(paths)) return(NULL)
 
     base <- basename(paths)
-    fields <- .job_name_fields(base, paths)
+    fields <- .job_name_fields(base, raw)
     place <- .job_placement_rel(paths, r)
 
     # study "." means the taxonomy folder was the first component under the
