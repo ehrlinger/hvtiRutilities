@@ -2,6 +2,18 @@
 
 ## hvtiRutilities 1.5.32
 
+- [`study_checkpoint_correct()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_correct.md)
+  corrects a checkpoint recorded with the wrong kind, date, note,
+  attributes or snapshot, or in the wrong study, after it has been
+  delivered. Nothing pushed moves: a `corrected-<n>` tag is added to the
+  original commit and a correction entry goes to the outbox; a
+  replacement checkpoint carries `supersedes`. A checkpoint delivered
+  nowhere is withdrawn instead.
+  [`study_checkpoint_carry()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_carry.md)
+  records a checkpoint moved out of another study, with a `carried_from`
+  pointer to the original commit.
+  [`study_status()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_status.md)
+  counts corrected and moved checkpoints.
 - [`read_clinical_data()`](https://ehrlinger.github.io/hvtiRutilities/reference/read_clinical_data.md)
   now reads SAS datasets correctly under haven 2.6.0. haven 2.6.0 moved
   each column’s SAS format from the `format.sas` attribute into an S7
