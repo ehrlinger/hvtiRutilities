@@ -80,14 +80,47 @@
     stop(caller, "(): key names a column ", file, " does not have: ", toString(key[is.na(hit)]),
          ". Nothing was written.", call. = FALSE)
   }
-  repeats <- sum(duplicated(d[names(d)[hit]]))
-  if (repeats) {
-    stop(caller, "(): ", repeats, if (repeats == 1L) " row repeats" else " rows repeat",
-         " a value of the key (", toString(key), ") in ", file,
-         ". Each row must be unique on the key; add a column to it, such as a date. Nothing was written.",
-         call. = FALSE)
+  k <- d[names(d)[hit]]
+  if (any(duplicated(k))) {
+    stop(caller, "(): the key (", toString(key), ") is not unique in ", file, ": ",
+         .describe_key_repeats(d, k),
+         " Collapse them to one row per key, or add a column that tells them apart, such as a date.",
+         " Nothing was written.", call. = FALSE)
   }
   invisible(TRUE)
+}
+
+# Counts and column names only: a repeated key's values can identify a patient.
+# Says how many key values repeat and on how many rows, how many of those rows
+# are exact copies, and which other columns differ within a repeated key.
+.describe_key_repeats <- function(d, k, show = 5L) {
+  on_repeat <- duplicated(k) | duplicated(k, fromLast = TRUE)
+  rows <- sum(on_repeat)
+  group <- do.call(paste, c(lapply(k[on_repeat, , drop = FALSE], as.character), sep = "\r"))
+  n_keys <- length(unique(group))
+  sub <- d[on_repeat, , drop = FALSE]
+  copies <- sum(duplicated(sub))
+  others <- setdiff(names(d), names(k))
+  differs <- vapply(others, function(col) {
+    x <- sub[[col]]
+    sum(tapply(seq_along(x), group, function(i) length(unique(x[i])) > 1L))
+  }, numeric(1))
+  differs <- sort(differs[differs > 0], decreasing = TRUE)
+  out <- paste0(n_keys, if (n_keys == 1L) " value of it is" else " values of it are", " on ", rows, " rows.")
+  copy_note <- if (copies == 0L) {
+    " None are exact copies."
+  } else {
+    paste0(" ", copies, if (copies == 1L) " row is an exact copy" else " rows are exact copies",
+           " of another; dplyr::distinct() removes ", if (copies == 1L) "it." else "them.")
+  }
+  out <- paste0(out, copy_note)
+  if (length(differs)) {
+    shown <- head(differs, show)
+    out <- paste0(out, " Columns that differ within a repeated key (keys affected): ",
+                  paste0(names(shown), " (", shown, ")", collapse = ", "),
+                  if (length(differs) > show) paste0(", and ", length(differs) - show, " more"), ".")
+  }
+  out
 }
 
 # A registered dataset's version: its dated parquet (design 2), its pinned

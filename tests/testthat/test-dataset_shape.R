@@ -91,7 +91,8 @@ test_that("a repeating or missing key stops before anything is written", {
   before_files <- file_snapshot(root)
 
   err <- expect_error(register_data(root = root, "labs.csv", dataset = "labs", role = "named", kind = "ancillary", key_cols = "ccfid"),
-                      "1 row repeats")
+                      "1 value of it is on 2 rows")
+  expect_match(conditionMessage(err), "lab (1)", fixed = TRUE)
   # counts only: the message never names an identifier value
   expect_no_match(conditionMessage(err), "918273", fixed = TRUE)
   expect_error(register_data(root = root, "labs.csv", dataset = "labs", role = "named", kind = "ancillary", key_cols = "lab_date"),
@@ -141,7 +142,7 @@ test_that("update_manifest re-checks the key on a rebuilt source", {
   utils::write.csv(data.frame(ccfid = c(1L, 1L), echo_date = c(10, 10), ef = c(50, 55)),
                    file.path(study_dir("datasets", root), "echo.csv"), row.names = FALSE)
   withr::local_dir(root)
-  expect_error(update_manifest(dataset = "echo"), "1 row repeats")
+  expect_error(update_manifest(dataset = "echo"), "is not unique")
 })
 
 combined_study <- function(env = parent.frame()) {
@@ -464,4 +465,15 @@ test_that("a bad parent stops register_data() by name before anything is convert
   expect_false(converted)
   expect_identical(file_snapshot(root), before)
   expect_identical(list.files(data_dir), files)
+})
+
+test_that("a repeated key's message counts copies and names differing columns, never values", {
+  d <- data.frame(ccfid = c(918273L, 918273L, 5L, 5L, 7L), iv = c(1, 1, 2, 2, 3),
+                  grade = c(1, 2, 0, 0, 1), site = c("a", "a", "b", "b", "c"))
+  msg <- .describe_key_repeats(d, d[c("ccfid", "iv")])
+  expect_match(msg, "2 values of it are on 4 rows.", fixed = TRUE)
+  expect_match(msg, "1 row is an exact copy", fixed = TRUE)
+  expect_match(msg, "grade (1)", fixed = TRUE)
+  expect_no_match(msg, "site", fixed = TRUE)
+  expect_no_match(msg, "918273", fixed = TRUE)
 })
