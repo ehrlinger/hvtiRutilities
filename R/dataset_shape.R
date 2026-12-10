@@ -120,7 +120,7 @@
   }
   out <- paste0(out, copy_note)
   if (length(differs)) {
-    shown <- head(differs, show)
+    shown <- utils::head(differs, show)
     out <- paste0(out, " Columns that differ within a repeated key (keys affected): ",
                   paste0(names(shown), " (", shown, ")", collapse = ", "),
                   if (length(differs) > show) paste0(", and ", length(differs) - show, " more"), ".")
