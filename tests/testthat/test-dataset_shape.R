@@ -485,3 +485,12 @@ test_that("a repeated key's message keeps NA and \"NA\" apart", {
   expect_match(msg, "1 row is an exact copy", fixed = TRUE)
   expect_match(msg, "grade (1)", fixed = TRUE)
 })
+
+test_that("a repeated key's message keeps interleaved NA and NaN apart", {
+  d <- data.frame(id = c(NA, NaN, NA, NaN), grade = c(1, 2, 1, 3))
+  expect_identical(sum(duplicated(d["id"])), 2L)
+  msg <- .describe_key_repeats(d, d["id"])
+  expect_match(msg, "2 values of it are on 4 rows.", fixed = TRUE)
+  expect_match(msg, "1 row is an exact copy", fixed = TRUE)
+  expect_match(msg, "grade (1)", fixed = TRUE)
+})

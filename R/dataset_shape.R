@@ -96,12 +96,13 @@
 .describe_key_repeats <- function(d, k, show = 5L) {
   on_repeat <- duplicated(k) | duplicated(k, fromLast = TRUE)
   rows <- sum(on_repeat)
-  # Group ids without pasting values together, which can merge distinct keys
-  # (NA and "NA"): sort so equal keys sit together, then count new ones.
+  # Group the rows as duplicated() compares them, which found the repeats:
+  # each row as a list of its values, as duplicated.data.frame() builds it,
+  # matched to the first of its kind. Pasting merged NA and "NA"; sorting put
+  # NA and NaN side by side.
   sub_k <- k[on_repeat, , drop = FALSE]
-  ord <- do.call(order, unname(as.list(sub_k)))
-  group <- integer(nrow(sub_k))
-  group[ord] <- cumsum(!duplicated(sub_k[ord, , drop = FALSE]))
+  key_rows <- do.call(Map, c(list(list), unname(as.list(sub_k))))
+  group <- match(key_rows, unique(key_rows))
   n_keys <- max(group)
   sub <- d[on_repeat, , drop = FALSE]
   copies <- sum(duplicated(sub))
