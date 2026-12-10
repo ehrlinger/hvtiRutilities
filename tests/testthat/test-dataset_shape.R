@@ -477,3 +477,11 @@ test_that("a repeated key's message counts copies and names differing columns, n
   expect_no_match(msg, "site", fixed = TRUE)
   expect_no_match(msg, "918273", fixed = TRUE)
 })
+
+test_that("a repeated key's message keeps NA and \"NA\" apart", {
+  d <- data.frame(id = c(NA, NA, "NA", "NA"), iv = c(1, 1, 1, 1), grade = c(1, 2, 3, 3))
+  msg <- .describe_key_repeats(d, d[c("id", "iv")])
+  expect_match(msg, "2 values of it are on 4 rows.", fixed = TRUE)
+  expect_match(msg, "1 row is an exact copy", fixed = TRUE)
+  expect_match(msg, "grade (1)", fixed = TRUE)
+})
