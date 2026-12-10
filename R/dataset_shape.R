@@ -96,21 +96,21 @@
 .describe_key_repeats <- function(d, k, show = 5L) {
   on_repeat <- duplicated(k) | duplicated(k, fromLast = TRUE)
   rows <- sum(on_repeat)
-  # Group the rows as duplicated() compares them, which found the repeats:
-  # each row as a list of its values, as duplicated.data.frame() builds it,
-  # matched to the first of its kind. Pasting merged NA and "NA"; sorting put
-  # NA and NaN side by side.
+  # Count with duplicated() alone, the check that found the repeats, so the
+  # two cannot disagree. Pasting merged NA and "NA", sorting put NA beside
+  # NaN, and match() on a list compares doubles to 15 digits only.
   sub_k <- k[on_repeat, , drop = FALSE]
-  key_rows <- do.call(Map, c(list(list), unname(as.list(sub_k))))
-  group <- match(key_rows, unique(key_rows))
-  n_keys <- max(group)
+  n_keys <- sum(!duplicated(sub_k))
   sub <- d[on_repeat, , drop = FALSE]
   copies <- sum(duplicated(sub))
   others <- setdiff(names(d), names(k))
   differs <- vapply(others, function(col) {
-    x <- sub[[col]]
-    sum(tapply(seq_along(x), group, function(i) length(unique(x[i])) > 1L))
-  }, numeric(1))
+    kc <- cbind(sub_k, .v = sub[[col]])
+    # One row per distinct (key, value); a key left on two rows has two values.
+    kk <- sub_k[!duplicated(kc), , drop = FALSE]
+    r <- duplicated(kk) | duplicated(kk, fromLast = TRUE)
+    sum(!duplicated(kk[r, , drop = FALSE]))
+  }, integer(1))
   differs <- sort(differs[differs > 0], decreasing = TRUE)
   out <- paste0(n_keys, if (n_keys == 1L) " value of it is" else " values of it are", " on ", rows, " rows.")
   copy_note <- if (copies == 0L) {

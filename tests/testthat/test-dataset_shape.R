@@ -142,7 +142,7 @@ test_that("update_manifest re-checks the key on a rebuilt source", {
   utils::write.csv(data.frame(ccfid = c(1L, 1L), echo_date = c(10, 10), ef = c(50, 55)),
                    file.path(study_dir("datasets", root), "echo.csv"), row.names = FALSE)
   withr::local_dir(root)
-  expect_error(update_manifest(dataset = "echo"), "is not unique")
+  expect_error(update_manifest(dataset = "echo"), "1 value of it is on 2 rows", fixed = TRUE)
 })
 
 combined_study <- function(env = parent.frame()) {
@@ -493,4 +493,18 @@ test_that("a repeated key's message keeps interleaved NA and NaN apart", {
   expect_match(msg, "2 values of it are on 4 rows.", fixed = TRUE)
   expect_match(msg, "1 row is an exact copy", fixed = TRUE)
   expect_match(msg, "grade (1)", fixed = TRUE)
+})
+
+test_that("a repeated key's message keeps doubles apart past 15 digits", {
+  d <- data.frame(id = c(0.3, 0.3, 0.1 + 0.2, 0.1 + 0.2), g = 1:4)
+  msg <- .describe_key_repeats(d, d["id"])
+  expect_match(msg, "2 values of it are on 4 rows.", fixed = TRUE)
+  expect_match(msg, "g (2)", fixed = TRUE)
+})
+
+test_that("a repeated key's message prints counts as integers", {
+  n <- 1e5
+  d <- data.frame(id = rep(seq_len(n), 2), g = seq_len(2 * n))
+  msg <- .describe_key_repeats(d, d["id"])
+  expect_match(msg, "g (100000)", fixed = TRUE)
 })
