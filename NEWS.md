@@ -12,9 +12,16 @@
   the file's mode, and reports the lines in the result's `"renvignore_removed"`
   attribute; every other line is kept.
 
-* `job_files()` and `job_census()` no longer stop with "invalid multibyte string" on a file name that is not valid in the session encoding. The `.checkpoint`/`.git` prune ran before such names were escaped.
+* `job_files()` and `job_census()` no longer stop with "invalid multibyte
+  string" on a file name that is not valid in the session encoding. The
+  `.checkpoint`/`.git` prune ran before such names were escaped.
 
-* `job_files()` and `job_census()` read a dotted R job such as `dp.spaghetti.echo.qmd` as `hvtiRtemplates::add_job()`'s `<prefix>[.<qualifier>].<subject>.<type>.qmd` form only when the file declares that `SUBJECT` and `TYPE`. A census over `/studies` found 721 legacy R jobs in 139 studies that had lost their last two qualifiers to the name-only reading (#200).
+* `job_files()` and `job_census()` read a dotted R job such as
+  `dp.spaghetti.echo.qmd` as `hvtiRtemplates::add_job()`'s
+  `<prefix>[.<qualifier>].<subject>.<type>.qmd` form only when the file
+  declares that `SUBJECT` and `TYPE`. A census over `/studies` found 721
+  legacy R jobs in 139 studies that had lost their last two qualifiers to the
+  name-only reading (#200).
 
 * `register_data()` and `update_manifest()` say more when the key repeats:
   how many key values repeat and on how many rows, how many of those rows are
