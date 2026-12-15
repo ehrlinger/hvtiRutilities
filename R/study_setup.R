@@ -72,6 +72,62 @@
 
 .renv_installed <- function() requireNamespace("renv", quietly = TRUE)
 
+# Whether study_setup() was called from hvtiR's namespace (hvtiR::setup()).
+# Called directly with renv = TRUE, study_setup() declares nothing, so the
+# explicit-mode lockfile records renv alone: no hvtiR, no family members.
+.study_setup_via_hvtir <- function(caller) {
+  identical(environmentName(topenv(caller)), "hvtiR")
+}
+
+# hvtiR is in Suggests: only the renv = TRUE path needs it, so a renv = FALSE
+# install can stay without it. Its floor is 1.3.8, the first whose setup()
+# takes derived_from. Suggests does not enforce a floor on a copy already
+# installed, so the hand-off checks it.
+.study_hvtir_floor <- "1.3.8"
+
+# The installed hvtiR's version, or NULL when hvtiR is not installed.
+.study_hvtir_version <- function() {
+  if (!requireNamespace("hvtiR", quietly = TRUE)) return(NULL)
+  utils::packageVersion("hvtiR")
+}
+
+.study_hvtir_setup <- function() hvtiR::setup
+
+# Re-run a direct study_setup(renv = TRUE) call as hvtiR::setup() with the
+# same arguments, less renv, which hvtiR::setup() always uses. setup()'s own
+# defaults would move the lockfile's pins (upgrade) and rewrite the user's
+# RStudio preferences (workspace_prefs); study_setup() never did either, so
+# the hand-off turns both off. hvtiR and the family are still added, since
+# they are not pinned yet; a locked package they would move stops the run
+# with renv.lock unchanged, and hvtiR::setup() itself can then move it.
+.study_setup_handoff <- function(call, env) {
+  version <- .study_hvtir_version()
+  if (is.null(version)) {
+    stop("study_setup(): with renv = TRUE the study is set up by ",
+         "hvtiR::setup(), which installs hvtiR and the family packages into ",
+         "its renv library, and hvtiR is not installed. Install hvtiR and ",
+         "run hvtiR::setup(), or pass renv = FALSE for a study without renv.",
+         call. = FALSE)
+  }
+  if (version < .study_hvtir_floor) {
+    stop("study_setup(): with renv = TRUE the study is set up by ",
+         "hvtiR::setup(), which needs hvtiR >= ", .study_hvtir_floor,
+         "; hvtiR ", format(version), " is installed. Update it with ",
+         "pak::pak(\"ehrlinger/hvtiR\") in a fresh R session outside any ",
+         "project, then run this again, or pass renv = FALSE for a study ",
+         "without renv.", call. = FALSE)
+  }
+  setup <- .study_hvtir_setup()
+  message("study_setup(): handing over to hvtiR::setup(), which installs ",
+          "hvtiR and the family packages into the study's renv library, ",
+          "keeping the versions renv.lock pins.")
+  call[[1L]] <- setup
+  call$renv <- NULL
+  call$upgrade <- FALSE
+  call$workspace_prefs <- FALSE
+  eval(call, env)
+}
+
 # The folder lines .study_renvignore() wrote before outputs were ignored by
 # extension. study_setup() removes them from an existing .renvignore: they hid
 # the jobs scaffolded into those folders from renv. They are this package's
@@ -572,8 +628,16 @@
 #'   `renv/activate.R` or `.Rprofile` line is repaired with
 #'   `renv::activate()`, which leaves the lock unchanged, after declaring
 #'   its packages and checking its R version against `r_upgrade`. Defaults to
-#'   `TRUE`; test suites that build
-#'   temporary studies should pass `FALSE`.
+#'   `TRUE`. Called with `TRUE` from anywhere but `hvtiR::setup()`,
+#'   `study_setup()` hands the same call over to `hvtiR::setup()`, which
+#'   installs hvtiR and the family packages into the study's renv library
+#'   and records them in `renv.lock`; with hvtiR not installed, or older
+#'   than 1.3.8, it stops before writing anything. The hand-off passes `upgrade = FALSE` and
+#'   `workspace_prefs = FALSE`: versions `renv.lock` already pins do not
+#'   move (a pin the family would move stops the run, lock unchanged), and
+#'   RStudio preferences are left alone. Call `hvtiR::setup()` itself to
+#'   move pins or set the preferences. Pass `FALSE` for a study without renv; test
+#'   suites that build temporary studies should too.
 #' @param r_upgrade Logical(1). Leave `FALSE`. The renv snapshot is
 #'   refused from an R whose major.minor differs from the R recorded in the
 #'   study's `renv.lock` (see [guard_snapshot()]), because it
@@ -632,6 +696,9 @@ study_setup <- function(root = NULL, study, study_tracker_id = NULL,
                         cleanup = adopt, renv = TRUE,
                         template_dir = "/programs/development/template",
                         r_upgrade = FALSE, derived_from = NULL) {
+  if (isTRUE(renv) && !.study_setup_via_hvtir(parent.frame())) {
+    return(.study_setup_handoff(match.call(), parent.frame()))
+  }
   # cleanup defaults to the FINAL adopt, which the interactive prompt below may
   # set. Validating it here would force the default with the caller's adopt.
   cleanup_given <- !missing(cleanup)
