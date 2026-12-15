@@ -4,3 +4,7 @@
   Called directly before, it set renv up in explicit mode with nothing
   declared, so the lockfile held renv alone. With hvtiR not installed it stops
   before writing anything; `renv = FALSE` is unchanged.
+
+* hvtiR (>= 1.3.8) is now in Suggests, with `ehrlinger/hvtiR` in Remotes:
+  the `renv = TRUE` hand-off needs it, and a `renv = FALSE` installation can
+  still do without it.

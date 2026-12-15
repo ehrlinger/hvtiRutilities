@@ -79,12 +79,12 @@
   identical(environmentName(topenv(caller)), "hvtiR")
 }
 
-# hvtiR::setup(), or NULL when hvtiR is not installed. The name is held in a
-# variable: hvtiR is the family's umbrella, not a dependency of this package.
+# hvtiR::setup(), or NULL when hvtiR is not installed. hvtiR is in Suggests
+# (>= 1.3.8, the first whose setup() takes derived_from): only the renv = TRUE
+# path needs it, so a renv = FALSE install can stay without it.
 .study_hvtir_setup <- function() {
-  pkg <- "hvtiR"
-  if (!requireNamespace(pkg, quietly = TRUE)) return(NULL)
-  getExportedValue(pkg, "setup")
+  if (!requireNamespace("hvtiR", quietly = TRUE)) return(NULL)
+  hvtiR::setup
 }
 
 # Re-run a direct study_setup(renv = TRUE) call as hvtiR::setup() with the
