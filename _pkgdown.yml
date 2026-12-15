@@ -213,7 +213,7 @@ reference:
   - hvti_prefix_folds
 
 - title: Corpus Inventory
-  desc: Sweep the job corpus by filename -- which studies ran which job types
+  desc: Sweep the job corpus, mostly by filename, for which studies ran which job types
   contents:
   - job_files
   - job_census
