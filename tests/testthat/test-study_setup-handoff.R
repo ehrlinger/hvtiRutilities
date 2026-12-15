@@ -14,15 +14,21 @@ test_that("a direct renv = TRUE call hands the same call over to hvtiR::setup()"
   )
   # Named, not positional: hvtiR::setup() takes study first and root third.
   expect_identical(out, "status")
+  # Pins and RStudio preferences stay as they were: study_setup() never moved
+  # either, whatever hvtiR::setup()'s own defaults are.
+  expect_false(seen$upgrade)
+  expect_false(seen$workspace_prefs)
   expect_identical(seen, list(root = root, study = "Example", study_tracker_id = 42L,
-                              adopt = TRUE, cleanup = FALSE))
+                              adopt = TRUE, cleanup = FALSE, upgrade = FALSE,
+                              workspace_prefs = FALSE))
   expect_false(file.exists(file.path(root, "_study.yml")))
 
   seen <- NULL
   suppressMessages(study_setup(root, "Example", id, renv = TRUE, cleanup = FALSE))
   expect_null(seen$renv)
   expect_identical(seen, list(root = root, study = "Example", study_tracker_id = 42L,
-                              cleanup = FALSE))
+                              cleanup = FALSE, upgrade = FALSE,
+                              workspace_prefs = FALSE))
 })
 
 test_that("a direct renv = TRUE call stops before writing when hvtiR is not installed", {

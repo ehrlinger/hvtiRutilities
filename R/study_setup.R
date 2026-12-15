@@ -88,7 +88,12 @@
 }
 
 # Re-run a direct study_setup(renv = TRUE) call as hvtiR::setup() with the
-# same arguments, less renv, which hvtiR::setup() always uses.
+# same arguments, less renv, which hvtiR::setup() always uses. setup()'s own
+# defaults would move the lockfile's pins (upgrade) and rewrite the user's
+# RStudio preferences (workspace_prefs); study_setup() never did either, so
+# the hand-off turns both off. hvtiR and the family are still added, since
+# they are not pinned yet; a locked package they would move stops the run
+# with renv.lock unchanged, and hvtiR::setup() itself can then move it.
 .study_setup_handoff <- function(call, env) {
   setup <- .study_hvtir_setup()
   if (is.null(setup)) {
@@ -99,9 +104,12 @@
          call. = FALSE)
   }
   message("study_setup(): handing over to hvtiR::setup(), which installs ",
-          "hvtiR and the family packages into the study's renv library.")
+          "hvtiR and the family packages into the study's renv library, ",
+          "keeping the versions renv.lock pins.")
   call[[1L]] <- setup
   call$renv <- NULL
+  call$upgrade <- FALSE
+  call$workspace_prefs <- FALSE
   eval(call, env)
 }
 
@@ -609,7 +617,11 @@
 #'   `study_setup()` hands the same call over to `hvtiR::setup()`, which
 #'   installs hvtiR and the family packages into the study's renv library
 #'   and records them in `renv.lock`; with hvtiR not installed it stops
-#'   before writing anything. Pass `FALSE` for a study without renv; test
+#'   before writing anything. The hand-off passes `upgrade = FALSE` and
+#'   `workspace_prefs = FALSE`: versions `renv.lock` already pins do not
+#'   move (a pin the family would move stops the run, lock unchanged), and
+#'   RStudio preferences are left alone. Call `hvtiR::setup()` itself to
+#'   move pins or set the preferences. Pass `FALSE` for a study without renv; test
 #'   suites that build temporary studies should too.
 #' @param r_upgrade Logical(1). Leave `FALSE`. The renv snapshot is
 #'   refused from an R whose major.minor differs from the R recorded in the
