@@ -1,5 +1,54 @@
 # Changelog
 
+## hvtiRutilities 1.5.33
+
+- [`study_setup()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_setup.md)
+  writes a `.renvignore` that ignores outputs by extension (reports,
+  figures, saved estimates and data, current and SAS-era formats, each
+  in lower and upper case, since renv matches case-sensitively), plus a
+  job’s run records, `.quarto/`, `.Rproj.user/` and `_archive/`, instead
+  of ignoring whole folders. The folder lines hid the jobs that
+  templates scaffold into `datasets/`, `graphs/` and `documents/` (`bd`,
+  `hp`, `hs`, `lp-mirror`, `ar`) from renv, so a package only those jobs
+  used never reached an implicit-mode `renv.lock`. Run on an existing
+  study,
+  [`study_setup()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_setup.md)
+  now removes those retired folder lines, however they are spaced or
+  slashed, keeps the file’s mode, and reports the lines in the result’s
+  `"renvignore_removed"` attribute; every other line is kept.
+
+- [`job_files()`](https://ehrlinger.github.io/hvtiRutilities/reference/job_files.md)
+  and
+  [`job_census()`](https://ehrlinger.github.io/hvtiRutilities/reference/job_census.md)
+  no longer stop with “invalid multibyte string” on a file name that is
+  not valid in the session encoding. The `.checkpoint`/`.git` prune ran
+  before such names were escaped.
+
+- [`job_files()`](https://ehrlinger.github.io/hvtiRutilities/reference/job_files.md)
+  and
+  [`job_census()`](https://ehrlinger.github.io/hvtiRutilities/reference/job_census.md)
+  read a dotted R job such as `dp.spaghetti.echo.qmd` as
+  `hvtiRtemplates::add_job()`’s
+  `<prefix>[.<qualifier>].<subject>.<type>.qmd` form only when the file
+  declares that `SUBJECT` and `TYPE`. A census over `/studies` found 721
+  legacy R jobs in 139 studies that had lost their last two qualifiers
+  to the name-only reading
+  ([\#200](https://github.com/ehrlinger/hvtiRutilities/issues/200)).
+
+- [`register_data()`](https://ehrlinger.github.io/hvtiRutilities/reference/register_data.md)
+  and
+  [`update_manifest()`](https://ehrlinger.github.io/hvtiRutilities/reference/update_manifest.md)
+  say more when the key repeats: how many key values repeat and on how
+  many rows, how many of those rows are exact copies, and which other
+  columns differ within a repeated key, with the number of keys each
+  affects. Counts and column names only, never a value. Before, the
+  message gave one count and suggested adding a date.
+
+- [`job_files()`](https://ehrlinger.github.io/hvtiRutilities/reference/job_files.md)’s
+  help no longer calls it a filename-only sweep that opens no file: it
+  reads the `SUBJECT` and `TYPE` lines of a dotted R job whose name
+  could be `hvtiRtemplates::add_job()`’s template-first form.
+
 ## hvtiRutilities 1.5.32
 
 - [`study_checkpoint_correct()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_checkpoint_correct.md)

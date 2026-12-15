@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">hvtiRutilities</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.32</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.5.33</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -56,6 +56,14 @@
       <small>Source: <a href="https://github.com/ehrlinger/hvtiRutilities/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.5.33" id="hvtirutilities-1533">hvtiRutilities 1.5.33<a class="anchor" aria-label="anchor" href="#hvtirutilities-1533"></a></h2>
+<ul><li><p><code><a href="../reference/study_setup.html">study_setup()</a></code> writes a <code>.renvignore</code> that ignores outputs by extension (reports, figures, saved estimates and data, current and SAS-era formats, each in lower and upper case, since renv matches case-sensitively), plus a job’s run records, <code>.quarto/</code>, <code>.Rproj.user/</code> and <code>_archive/</code>, instead of ignoring whole folders. The folder lines hid the jobs that templates scaffold into <code>datasets/</code>, <code>graphs/</code> and <code>documents/</code> (<code>bd</code>, <code>hp</code>, <code>hs</code>, <code>lp-mirror</code>, <code>ar</code>) from renv, so a package only those jobs used never reached an implicit-mode <code>renv.lock</code>. Run on an existing study, <code><a href="../reference/study_setup.html">study_setup()</a></code> now removes those retired folder lines, however they are spaced or slashed, keeps the file’s mode, and reports the lines in the result’s <code>"renvignore_removed"</code> attribute; every other line is kept.</p></li>
+<li><p><code><a href="../reference/job_files.html">job_files()</a></code> and <code><a href="../reference/job_census.html">job_census()</a></code> no longer stop with “invalid multibyte string” on a file name that is not valid in the session encoding. The <code>.checkpoint</code>/<code>.git</code> prune ran before such names were escaped.</p></li>
+<li><p><code><a href="../reference/job_files.html">job_files()</a></code> and <code><a href="../reference/job_census.html">job_census()</a></code> read a dotted R job such as <code>dp.spaghetti.echo.qmd</code> as <code>hvtiRtemplates::add_job()</code>’s <code>&lt;prefix&gt;[.&lt;qualifier&gt;].&lt;subject&gt;.&lt;type&gt;.qmd</code> form only when the file declares that <code>SUBJECT</code> and <code>TYPE</code>. A census over <code>/studies</code> found 721 legacy R jobs in 139 studies that had lost their last two qualifiers to the name-only reading (<a href="https://github.com/ehrlinger/hvtiRutilities/issues/200" class="external-link">#200</a>).</p></li>
+<li><p><code><a href="../reference/register_data.html">register_data()</a></code> and <code><a href="../reference/update_manifest.html">update_manifest()</a></code> say more when the key repeats: how many key values repeat and on how many rows, how many of those rows are exact copies, and which other columns differ within a repeated key, with the number of keys each affects. Counts and column names only, never a value. Before, the message gave one count and suggested adding a date.</p></li>
+<li><p><code><a href="../reference/job_files.html">job_files()</a></code>’s help no longer calls it a filename-only sweep that opens no file: it reads the <code>SUBJECT</code> and <code>TYPE</code> lines of a dotted R job whose name could be <code>hvtiRtemplates::add_job()</code>’s template-first form.</p></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.5.32" id="hvtirutilities-1532">hvtiRutilities 1.5.32<a class="anchor" aria-label="anchor" href="#hvtirutilities-1532"></a></h2>
 <ul><li>
