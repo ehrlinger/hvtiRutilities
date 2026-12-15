@@ -15,14 +15,14 @@ test_that("a direct renv = TRUE call hands the same call over to hvtiR::setup()"
   # Named, not positional: hvtiR::setup() takes study first and root third.
   expect_identical(out, "status")
   expect_identical(seen, list(root = root, study = "Example", study_tracker_id = 42L,
-                           adopt = TRUE, cleanup = FALSE))
+                              adopt = TRUE, cleanup = FALSE))
   expect_false(file.exists(file.path(root, "_study.yml")))
 
   seen <- NULL
   suppressMessages(study_setup(root, "Example", id, renv = TRUE, cleanup = FALSE))
   expect_null(seen$renv)
   expect_identical(seen, list(root = root, study = "Example", study_tracker_id = 42L,
-                           cleanup = FALSE))
+                              cleanup = FALSE))
 })
 
 test_that("a direct renv = TRUE call stops before writing when hvtiR is not installed", {
