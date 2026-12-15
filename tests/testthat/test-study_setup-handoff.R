@@ -1,6 +1,7 @@
 test_that("a direct renv = TRUE call hands the same call over to hvtiR::setup()", {
   root <- withr::local_tempdir()
   seen <- NULL
+  local_mocked_bindings(.study_hvtir_version = function() package_version("1.3.8"))
   local_mocked_bindings(.study_hvtir_setup = function() {
     function(...) {
       seen <<- list(...)
@@ -33,12 +34,38 @@ test_that("a direct renv = TRUE call hands the same call over to hvtiR::setup()"
 
 test_that("a direct renv = TRUE call stops before writing when hvtiR is not installed", {
   root <- file.path(withr::local_tempdir(), "new-study")
-  local_mocked_bindings(.study_hvtir_setup = function() NULL)
+  local_mocked_bindings(
+    .study_hvtir_version = function() NULL,
+    .study_hvtir_setup = function() stop("handed over")
+  )
   expect_error(
     study_setup(root, "Example", 42L, adopt = FALSE, cleanup = FALSE, renv = TRUE),
     "hvtiR is not installed"
   )
   expect_false(dir.exists(root))
+})
+
+test_that("a direct renv = TRUE call stops before setup() when hvtiR is too old", {
+  # hvtiR 1.3.7's setup() has no derived_from: entering it would fail with
+  # 'argument "study_tracker_id" is missing'. Suggests does not enforce the
+  # floor on a copy already installed.
+  root <- file.path(withr::local_tempdir(), "new-study")
+  local_mocked_bindings(
+    .study_hvtir_version = function() package_version("1.3.7"),
+    .study_hvtir_setup = function() stop("handed over")
+  )
+  expect_error(
+    study_setup(root, "Example", derived_from = 42L, renv = TRUE,
+                cleanup = FALSE),
+    "needs hvtiR >= 1.3.8; hvtiR 1.3.7 is installed.*pak::pak"
+  )
+  expect_false(dir.exists(root))
+})
+
+test_that("the Suggests floor and the hand-off's floor agree", {
+  desc <- read.dcf(system.file("DESCRIPTION", package = "hvtiRutilities"),
+                   fields = "Suggests")[1L, 1L]
+  expect_match(desc, paste0("hvtiR \\(>= ", .study_hvtir_floor, "\\)"))
 })
 
 test_that("renv = FALSE never hands over", {

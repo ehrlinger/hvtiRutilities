@@ -79,13 +79,19 @@
   identical(environmentName(topenv(caller)), "hvtiR")
 }
 
-# hvtiR::setup(), or NULL when hvtiR is not installed. hvtiR is in Suggests
-# (>= 1.3.8, the first whose setup() takes derived_from): only the renv = TRUE
-# path needs it, so a renv = FALSE install can stay without it.
-.study_hvtir_setup <- function() {
+# hvtiR is in Suggests: only the renv = TRUE path needs it, so a renv = FALSE
+# install can stay without it. Its floor is 1.3.8, the first whose setup()
+# takes derived_from. Suggests does not enforce a floor on a copy already
+# installed, so the hand-off checks it.
+.study_hvtir_floor <- "1.3.8"
+
+# The installed hvtiR's version, or NULL when hvtiR is not installed.
+.study_hvtir_version <- function() {
   if (!requireNamespace("hvtiR", quietly = TRUE)) return(NULL)
-  hvtiR::setup
+  utils::packageVersion("hvtiR")
 }
+
+.study_hvtir_setup <- function() hvtiR::setup
 
 # Re-run a direct study_setup(renv = TRUE) call as hvtiR::setup() with the
 # same arguments, less renv, which hvtiR::setup() always uses. setup()'s own
@@ -95,14 +101,23 @@
 # they are not pinned yet; a locked package they would move stops the run
 # with renv.lock unchanged, and hvtiR::setup() itself can then move it.
 .study_setup_handoff <- function(call, env) {
-  setup <- .study_hvtir_setup()
-  if (is.null(setup)) {
+  version <- .study_hvtir_version()
+  if (is.null(version)) {
     stop("study_setup(): with renv = TRUE the study is set up by ",
          "hvtiR::setup(), which installs hvtiR and the family packages into ",
          "its renv library, and hvtiR is not installed. Install hvtiR and ",
          "run hvtiR::setup(), or pass renv = FALSE for a study without renv.",
          call. = FALSE)
   }
+  if (version < .study_hvtir_floor) {
+    stop("study_setup(): with renv = TRUE the study is set up by ",
+         "hvtiR::setup(), which needs hvtiR >= ", .study_hvtir_floor,
+         "; hvtiR ", format(version), " is installed. Update it with ",
+         "pak::pak(\"ehrlinger/hvtiR\") in a fresh R session outside any ",
+         "project, then run this again, or pass renv = FALSE for a study ",
+         "without renv.", call. = FALSE)
+  }
+  setup <- .study_hvtir_setup()
   message("study_setup(): handing over to hvtiR::setup(), which installs ",
           "hvtiR and the family packages into the study's renv library, ",
           "keeping the versions renv.lock pins.")
@@ -616,8 +631,8 @@
 #'   `TRUE`. Called with `TRUE` from anywhere but `hvtiR::setup()`,
 #'   `study_setup()` hands the same call over to `hvtiR::setup()`, which
 #'   installs hvtiR and the family packages into the study's renv library
-#'   and records them in `renv.lock`; with hvtiR not installed it stops
-#'   before writing anything. The hand-off passes `upgrade = FALSE` and
+#'   and records them in `renv.lock`; with hvtiR not installed, or older
+#'   than 1.3.8, it stops before writing anything. The hand-off passes `upgrade = FALSE` and
 #'   `workspace_prefs = FALSE`: versions `renv.lock` already pins do not
 #'   move (a pin the family would move stops the run, lock unchanged), and
 #'   RStudio preferences are left alone. Call `hvtiR::setup()` itself to
