@@ -32,9 +32,11 @@ in \file{R/job_names.R}.
 Zero rows if the roots hold no files.
 }
 \description{
-Walks each root and returns one row per file. This is a filename-only
-sweep: no file is opened, nothing is parsed, and there is no
-\code{TemporalHazard} dependency.
+Walks each root and returns one row per file, classified by its name.
+The only files it opens are dotted R jobs whose names could be
+\code{hvtiRtemplates::add_job()}'s template-first form: it reads each one's
+\code{SUBJECT} and \code{TYPE} lines to tell the two readings apart (see Details).
+No other file is opened, and there is no \code{TemporalHazard} dependency.
 }
 \details{
 \strong{Nothing is filtered out.} Placement and classification are columns,
