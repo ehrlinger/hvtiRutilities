@@ -72,6 +72,39 @@
 
 .renv_installed <- function() requireNamespace("renv", quietly = TRUE)
 
+# Whether study_setup() was called from hvtiR's namespace (hvtiR::setup()).
+# Called directly with renv = TRUE, study_setup() declares nothing, so the
+# explicit-mode lockfile records renv alone: no hvtiR, no family members.
+.study_setup_via_hvtir <- function(caller) {
+  identical(environmentName(topenv(caller)), "hvtiR")
+}
+
+# hvtiR::setup(), or NULL when hvtiR is not installed. The name is held in a
+# variable: hvtiR is the family's umbrella, not a dependency of this package.
+.study_hvtir_setup <- function() {
+  pkg <- "hvtiR"
+  if (!requireNamespace(pkg, quietly = TRUE)) return(NULL)
+  getExportedValue(pkg, "setup")
+}
+
+# Re-run a direct study_setup(renv = TRUE) call as hvtiR::setup() with the
+# same arguments, less renv, which hvtiR::setup() always uses.
+.study_setup_handoff <- function(call, env) {
+  setup <- .study_hvtir_setup()
+  if (is.null(setup)) {
+    stop("study_setup(): with renv = TRUE the study is set up by ",
+         "hvtiR::setup(), which installs hvtiR and the family packages into ",
+         "its renv library, and hvtiR is not installed. Install hvtiR and ",
+         "run hvtiR::setup(), or pass renv = FALSE for a study without renv.",
+         call. = FALSE)
+  }
+  message("study_setup(): handing over to hvtiR::setup(), which installs ",
+          "hvtiR and the family packages into the study's renv library.")
+  call[[1L]] <- setup
+  call$renv <- NULL
+  eval(call, env)
+}
+
 # The folder lines .study_renvignore() wrote before outputs were ignored by
 # extension. study_setup() removes them from an existing .renvignore: they hid
 # the jobs scaffolded into those folders from renv. They are this package's
@@ -572,8 +605,12 @@
 #'   `renv/activate.R` or `.Rprofile` line is repaired with
 #'   `renv::activate()`, which leaves the lock unchanged, after declaring
 #'   its packages and checking its R version against `r_upgrade`. Defaults to
-#'   `TRUE`; test suites that build
-#'   temporary studies should pass `FALSE`.
+#'   `TRUE`. Called with `TRUE` from anywhere but `hvtiR::setup()`,
+#'   `study_setup()` hands the same call over to `hvtiR::setup()`, which
+#'   installs hvtiR and the family packages into the study's renv library
+#'   and records them in `renv.lock`; with hvtiR not installed it stops
+#'   before writing anything. Pass `FALSE` for a study without renv; test
+#'   suites that build temporary studies should too.
 #' @param r_upgrade Logical(1). Leave `FALSE`. The renv snapshot is
 #'   refused from an R whose major.minor differs from the R recorded in the
 #'   study's `renv.lock` (see [guard_snapshot()]), because it
@@ -632,6 +669,9 @@ study_setup <- function(root = NULL, study, study_tracker_id = NULL,
                         cleanup = adopt, renv = TRUE,
                         template_dir = "/programs/development/template",
                         r_upgrade = FALSE, derived_from = NULL) {
+  if (isTRUE(renv) && !.study_setup_via_hvtir(parent.frame())) {
+    return(.study_setup_handoff(match.call(), parent.frame()))
+  }
   # cleanup defaults to the FINAL adopt, which the interactive prompt below may
   # set. Validating it here would force the default with the caller's adopt.
   cleanup_given <- !missing(cleanup)

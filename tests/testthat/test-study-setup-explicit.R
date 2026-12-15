@@ -30,8 +30,9 @@ calls_to <- function(e, fn) {
 
 test_that("every study_setup() call in the tests is explicit about renv and cleanup", {
   files <- list.files(test_path(), pattern = "[.]R$", full.names = TRUE)
-  # test-study_setup.R tests the defaults themselves
-  files <- files[basename(files) != "test-study_setup.R"]
+  # These two test the defaults themselves
+  files <- files[!basename(files) %in%
+                   c("test-study_setup.R", "test-study_setup-handoff.R")]
   bad <- character(0)
   for (file in files) {
     for (call in calls_to(parse(file, keep.source = FALSE), "study_setup")) {

@@ -1,3 +1,8 @@
+# These tests exercise study_setup() itself, as hvtiR::setup() calls it; a
+# direct renv = TRUE call would otherwise hand over to hvtiR::setup()
+# (test-study_setup-handoff.R covers that).
+local_mocked_bindings(.study_setup_via_hvtir = function(caller) TRUE)
+
 test_that("study_setup creates numbered identity state", {
   root <- file.path(withr::local_tempdir(), "new-study")
 

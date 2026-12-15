@@ -65,8 +65,12 @@ environment. See Details. A sound \code{renv.lock} missing its
 \code{renv/activate.R} or \code{.Rprofile} line is repaired with
 \code{renv::activate()}, which leaves the lock unchanged, after declaring
 its packages and checking its R version against \code{r_upgrade}. Defaults to
-\code{TRUE}; test suites that build
-temporary studies should pass \code{FALSE}.}
+\code{TRUE}. Called with \code{TRUE} from anywhere but \code{hvtiR::setup()},
+\code{study_setup()} hands the same call over to \code{hvtiR::setup()}, which
+installs hvtiR and the family packages into the study's renv library
+and records them in \code{renv.lock}; with hvtiR not installed it stops
+before writing anything. Pass \code{FALSE} for a study without renv; test
+suites that build temporary studies should too.}
 
 \item{template_dir}{Character(1). The template corpus studies were copied
 from, read when \code{cleanup = TRUE}. When it does not exist, setup
