@@ -1,8 +1,10 @@
 # Inventory the job files under one or more corpus roots
 
-Walks each root and returns one row per file. This is a filename-only
-sweep: no file is opened, nothing is parsed, and there is no
-`TemporalHazard` dependency.
+Walks each root and returns one row per file, classified by its name.
+The only files it opens are dotted R jobs whose names could be
+`hvtiRtemplates::add_job()`'s template-first form: it reads each one's
+`SUBJECT` and `TYPE` lines to tell the two readings apart (see Details).
+No other file is opened, and there is no `TemporalHazard` dependency.
 
 ## Usage
 

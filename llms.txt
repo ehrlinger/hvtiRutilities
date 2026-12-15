@@ -500,7 +500,8 @@ The two-letter prefix system inherited from the CORR analysis binder
 
 ## Corpus Inventory
 
-Sweep the job corpus by filename – which studies ran which job types
+Sweep the job corpus, mostly by filename, for which studies ran which
+job types
 
 - [`job_files()`](https://ehrlinger.github.io/hvtiRutilities/reference/job_files.md)
   : Inventory the job files under one or more corpus roots

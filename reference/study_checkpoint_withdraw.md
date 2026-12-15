@@ -87,6 +87,6 @@ if (nzchar(Sys.which("git"))) {
   })
   unlink(root, recursive = TRUE)
 }
-#> Withdrew abstract_submitted-1 (5ffd6174-627b-48e8-97d9-fb481bf8aefd); it will not be delivered.
+#> Withdrew abstract_submitted-1 (faa316ca-e575-4807-9623-22fa2a67652c); it will not be delivered.
 # }
 ```

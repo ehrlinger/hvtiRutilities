@@ -583,7 +583,7 @@ sessionInfo()
 #> [1] hvtiRutilities_1.5.32
 #> 
 #> loaded via a namespace (and not attached):
-#>  [1] vctrs_0.7.3      cli_3.6.6        knitr_1.52       rlang_1.3.0     
+#>  [1] vctrs_0.7.4      cli_3.6.6        knitr_1.52       rlang_1.3.0     
 #>  [5] xfun_0.63        otel_0.3.0       forcats_1.0.1    haven_2.6.0     
 #>  [9] generics_0.1.4   S7_1.0.1         jsonlite_2.0.0   glue_1.8.1      
 #> [13] htmltools_0.5.9  hms_1.1.4        rmarkdown_2.32   evaluate_1.0.5  
