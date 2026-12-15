@@ -1,9 +1,11 @@
 # Set up study identity and directories
 
-The usual entry point is `hvtiR::setup()`. Creates the numbered
-directory structure for a new study and writes an identity-only
-`_study.yml`. With `adopt = TRUE`, an existing study keeps its legacy or
-numbered directory layout and every existing initialization file.
+The usual entry point is
+[`hvtiR::setup()`](https://ehrlinger.github.io/hvtiR/reference/setup.html).
+Creates the numbered directory structure for a new study and writes an
+identity-only `_study.yml`. With `adopt = TRUE`, an existing study keeps
+its legacy or numbered directory layout and every existing
+initialization file.
 
 Data are deliberately not required. Call
 [`register_data()`](https://ehrlinger.github.io/hvtiRutilities/reference/register_data.md)
@@ -152,8 +154,21 @@ study_setup(
   `.Rprofile` line is repaired with
   [`renv::activate()`](https://rstudio.github.io/renv/reference/activate.html),
   which leaves the lock unchanged, after declaring its packages and
-  checking its R version against `r_upgrade`. Defaults to `TRUE`; test
-  suites that build temporary studies should pass `FALSE`.
+  checking its R version against `r_upgrade`. Defaults to `TRUE`. Called
+  with `TRUE` from anywhere but
+  [`hvtiR::setup()`](https://ehrlinger.github.io/hvtiR/reference/setup.html),
+  `study_setup()` hands the same call over to
+  [`hvtiR::setup()`](https://ehrlinger.github.io/hvtiR/reference/setup.html),
+  which installs hvtiR and the family packages into the study's renv
+  library and records them in `renv.lock`; with hvtiR not installed, or
+  older than 1.3.8, it stops before writing anything. The hand-off
+  passes `upgrade = FALSE` and `workspace_prefs = FALSE`: versions
+  `renv.lock` already pins do not move (a pin the family would move
+  stops the run, lock unchanged), and RStudio preferences are left
+  alone. Call
+  [`hvtiR::setup()`](https://ehrlinger.github.io/hvtiR/reference/setup.html)
+  itself to move pins or set the preferences. Pass `FALSE` for a study
+  without renv; test suites that build temporary studies should too.
 
 - template_dir:
 
@@ -202,10 +217,10 @@ an existing `.renvignore`, `character(0)` when there were none.
 ``` r
 root <- file.path(tempdir(), "study-setup-example")
 study_setup(root, study = "Example", study_tracker_id = 1L, renv = FALSE)
-#> Study: /tmp/Rtmph2ScKk/study-setup-example
+#> Study: /tmp/RtmpfzDyW2/study-setup-example
 #> 
 #> [x] _study.yml — study: Example
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/Rtmph2ScKk/study-setup-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpfzDyW2/study-setup-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars

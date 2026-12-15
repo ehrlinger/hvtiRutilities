@@ -6,8 +6,9 @@ packages are declared (see
 [`study_declare()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_declare.md));
 a missing one is installed into the study's library after one question,
 when the session is interactive, and recorded in `renv.lock`. Otherwise
-the call stops and names `hvtiR::setup()`, which installs everything a
-study needs.
+the call stops and names
+[`hvtiR::setup()`](https://ehrlinger.github.io/hvtiR/reference/setup.html),
+which installs everything a study needs.
 
 Nothing is declared until every package is installed: if the user
 declines the install, or it fails, the study's `DESCRIPTION` is left as
@@ -24,7 +25,9 @@ refuses, or the snapshot fails) the call warns and carries on. Base
 packages, which renv never locks, are left out.
 
 An installed package is never upgraded, whatever its version: moving a
-study's package versions is `hvtiR::update()`'s job.
+study's package versions is
+[`hvtiR::update()`](https://ehrlinger.github.io/hvtiR/reference/update.html)'s
+job.
 
 ## Usage
 

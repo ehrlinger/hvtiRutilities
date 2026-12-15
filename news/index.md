@@ -672,10 +672,10 @@ legacy-study cleanup by one file.
   no longer tells a study without `renv.lock` to run
   [`renv::init()`](https://rstudio.github.io/renv/reference/init.html),
   which starts the study’s library over without the family. It names
-  `hvtiR::setup()` instead, with the study’s title, Study Tracker ID and
-  root filled in from `_study.yml`, and says that adopting deletes
-  `tp.*` files. A `_study.yml` without a Study Tracker ID is told to add
-  one first.
+  [`hvtiR::setup()`](https://ehrlinger.github.io/hvtiR/reference/setup.html)
+  instead, with the study’s title, Study Tracker ID and root filled in
+  from `_study.yml`, and says that adopting deletes `tp.*` files. A
+  `_study.yml` without a Study Tracker ID is told to add one first.
 
 - [`duplicate_keys()`](https://ehrlinger.github.io/hvtiRutilities/reference/duplicate_keys.md)
   matches keys as
@@ -1128,11 +1128,13 @@ legacy-study cleanup by one file.
   installs a missing package such as arrow into the study’s library and
   records it, instead of stopping with an
   [`install.packages()`](https://rdrr.io/r/utils/install.packages.html)
-  line. Outside a renv study it names `hvtiR::setup()`.
+  line. Outside a renv study it names
+  [`hvtiR::setup()`](https://ehrlinger.github.io/hvtiR/reference/setup.html).
 
 ## hvtiRutilities 1.5.5
 
-- The README’s Installation section now leads with `hvtiR::install()`,
+- The README’s Installation section now leads with
+  [`hvtiR::install()`](https://ehrlinger.github.io/hvtiR/reference/install.html),
   which installs the whole HVTI R family in one call, and then gives
   `pak::pak("ehrlinger/hvtiRutilities")` for this package alone.
 
@@ -1564,9 +1566,10 @@ legacy-study cleanup by one file.
 ### Breaking changes
 
 - Now requires R 4.4.0 or newer, up from 4.1.0, to match the rest of the
-  HVTI family. `hvtiR::install()` installs the members together, and
-  several already required 4.4.0, so on an older R the install failed
-  whatever this package declared.
+  HVTI family.
+  [`hvtiR::install()`](https://ehrlinger.github.io/hvtiR/reference/install.html)
+  installs the members together, and several already required 4.4.0, so
+  on an older R the install failed whatever this package declared.
 
 - [`proc_means()`](https://ehrlinger.github.io/hvtiRutilities/reference/proc_means.md)
   now defaults to

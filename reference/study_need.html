@@ -95,7 +95,7 @@ study's package versions is hvtiR::update()'s job."></head><body>
 packages are declared (see <code><a href="study_declare.html">study_declare()</a></code>); a missing one is
 installed into the study's library after one question, when the session is
 interactive, and recorded in <code>renv.lock</code>. Otherwise the call stops and
-names <code>hvtiR::setup()</code>, which installs everything a study needs.</p>
+names <code><a href="https://ehrlinger.github.io/hvtiR/reference/setup.html" class="external-link">hvtiR::setup()</a></code>, which installs everything a study needs.</p>
 <p>Nothing is declared until every package is installed: if the user declines
 the install, or it fails, the study's <code>DESCRIPTION</code> is left as it was.</p>
 <p>A package that is installed but absent from <code>renv.lock</code> is declared and
@@ -106,7 +106,7 @@ when the package cannot be recorded (the session is not interactive, the
 question is declined, <code><a href="guard_snapshot.html">guard_snapshot()</a></code> refuses, or the snapshot
 fails) the call warns and carries on. Base packages, which renv never locks, are left out.</p>
 <p>An installed package is never upgraded, whatever its version: moving a
-study's package versions is <code>hvtiR::update()</code>'s job.</p>
+study's package versions is <code><a href="https://ehrlinger.github.io/hvtiR/reference/update.html" class="external-link">hvtiR::update()</a></code>'s job.</p>
     </div>
 
     <div class="section level2">
