@@ -120,6 +120,8 @@
 <strong><code><a href="reference/compare_parity.html">compare_parity()</a></code>’s <code>digits</code> is DECIMAL PLACES.</strong> SAS commonly prints <em>significant figures</em>, so a flat <code>digits = 7</code> asserts a tolerance up to two orders of magnitude too tight for a value below 1 and reports agreeing references as a disagreement. Derive it per value: <code>sig - 1 - floor(log10(abs(x)))</code>.</li>
 <li>
 <strong>A <code><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge()</a></code>-based parity join must assert it is COMPLETE</strong>, not merely non-empty. A partial join silently shrinks the comparison while every surviving row still passes — the failure a parity harness is least able to notice.</li>
+<li>
+<strong>A file this package copies into a study for the analyst to edit carries a stamp:</strong> the package, its version and the sha256 of the text copied, as <code>hvtiRtemplates</code>’ jobs do (<code>&lt;!-- hvtiRtemplates: &lt;template&gt; &lt;version&gt; sha256:&lt;hash&gt; --&gt;</code>). Keep every text the package has shipped, so an upgrade can find the base an analyst started from. Code called at render time needs no stamp: <code>renv.lock</code> and the run record keep the installed commit.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="gotchas">Gotchas<a class="anchor" aria-label="anchor" href="#gotchas"></a></h2>
