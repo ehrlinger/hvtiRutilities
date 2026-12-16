@@ -85,6 +85,6 @@ if (nzchar(Sys.which("git"))) {
   unlink(c(a, b), recursive = TRUE)
 }
 #> note/reason/attributes leave the study folder (git and ST); they must not contain patient information.
-#> Corrected manuscript_accepted-1 (dbfb0a98-b67b-48ee-9a27-46ed80393eeb) by withdrawing it.
+#> Corrected manuscript_accepted-1 (9900a499-7448-4876-87a3-264d237d0c46) by withdrawing it.
 # }
 ```

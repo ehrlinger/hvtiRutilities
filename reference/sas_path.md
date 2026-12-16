@@ -43,6 +43,6 @@ yaml::write_yaml(
   file.path(root, "_study.yml")
 )
 sas_path("datasets", start = root)
-#> [1] "/tmp/RtmpKo2YXB/sas-path-example/datasets"
+#> [1] "/tmp/RtmpIjkdCV/sas-path-example/datasets"
 unlink(root, recursive = TRUE)
 ```
