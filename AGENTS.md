@@ -108,11 +108,15 @@ forgotten `document()` fails the PR rather than landing quietly.
 - **A `merge()`-based parity join must assert it is COMPLETE**, not merely non-empty. A
   partial join silently shrinks the comparison while every surviving row still passes — the
   failure a parity harness is least able to notice.
-- **A file this package copies into a study for the analyst to edit carries a stamp:** the package,
-  its version and the sha256 of the text copied, as `hvtiRtemplates`' jobs do (`<!-- hvtiRtemplates:
-  <template> <version> sha256:<hash> -->`). Keep every text the package has shipped, so an upgrade
-  can find the base an analyst started from. Code called at render time needs no stamp: `renv.lock`
-  and the run record keep the installed commit.
+- **A file this package copies into a study for the analyst to edit carries a stamp:** a comment, in
+  the file's own syntax, naming this package, its version and the sha256 of the text copied, as
+  hvtiRtemplates' jobs carry `<!-- hvtiRtemplates: <template> <version> sha256:<hash> -->` (in an R
+  file, `# hvtiRutilities: <file> <version> sha256:<hash>`). Keep every text the package has
+  shipped, as hvtiRtemplates' `inst/extdata/template-history.rds` does (rebuilt by
+  `dev/template-history/build.R` at every bump), so an upgrade can find the base the analyst started
+  from. Output the package generates, rather than text it copies, needs none. Code called at render
+  time needs no stamp: `renv.lock` keeps the installed commit (or the CRAN version), and the run
+  record keeps the package versions and the lockfile's hash.
 
 ## Gotchas
 
