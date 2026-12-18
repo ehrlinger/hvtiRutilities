@@ -102,7 +102,9 @@ folders cleanup could not remove, all relative to the root.
 With \code{renv = TRUE} it carries a \code{"renv"} attribute,
 \code{"initialized"}, \code{"retained"} or \code{"repaired"}. It always carries a
 \code{"renvignore_removed"} attribute: the retired folder lines removed
-from an existing \code{.renvignore}, \code{character(0)} when there were none.
+from an existing \code{.renvignore}, \code{character(0)} when there were none;
+and a \code{"rproj_workspace"} attribute: the existing \code{.Rproj} files whose
+\code{.RData} restore or save was set to \code{No}, \code{character(0)} when none was.
 }
 \description{
 The usual entry point is \code{hvtiR::setup()}. Creates the numbered directory structure for a new study and writes an
@@ -116,7 +118,12 @@ the default or a named dataset exists.
 When the root holds no \code{.Rproj} file, one named for the root
 directory is written, so that opening the project and
 \code{\link[=study_root]{study_root()}} agree on the study root. An existing project is
-left unchanged.
+kept, with one change: where it leaves \code{RestoreWorkspace} or
+\code{SaveWorkspace} at \code{Default}, or leaves them out, so that they follow
+the user's global RStudio setting, they are set to \code{No}. The files
+changed are named in the \code{"rproj_workspace"} attribute. An explicit
+\code{Yes} is kept. A project file that is a symbolic link is left alone,
+with a message, and a directory named like one is skipped.
 
 \code{.renvignore} ignores outputs (reports, figures, saved estimates, data)
 by extension, so renv still reads every job, wherever it sits. An existing

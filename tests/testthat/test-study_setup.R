@@ -170,7 +170,7 @@ test_that("study_setup writes an R project named for the study directory", {
   expect_identical(readLines(proj, n = 1L), "Version: 1.0")
 })
 
-test_that("study_setup leaves an existing R project alone", {
+test_that("study_setup keeps an existing R project and its explicit choices", {
   root <- tempfile("rproj-existing-")
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   suppressMessages(
@@ -193,6 +193,96 @@ test_that("study_setup leaves an existing R project alone", {
     readLines(file.path(root, "mine.Rproj"))[[3L]],
     "RestoreWorkspace: Yes"
   )
+  # An explicit Yes is the author's choice and is kept.
+  expect_false("RestoreWorkspace: No" %in% readLines(file.path(root, "mine.Rproj")))
+})
+
+test_that("study_setup turns off .RData in an existing project left at Default", {
+  root <- tempfile("rproj-default-")
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  suppressMessages(
+    study_setup(root, study = "Rproj adopt", study_tracker_id = 4L, renv = FALSE)
+  )
+  unlink(list.files(root, "[.]Rproj$", full.names = TRUE))
+  proj <- file.path(root, "mine.Rproj")
+  writeLines(
+    c("Version: 1.0", "", "RestoreWorkspace: Default", "", "Encoding: UTF-8"),
+    proj
+  )
+
+  status <- suppressMessages(
+    study_setup(
+      root, study = "Rproj adopt", study_tracker_id = 4L, adopt = TRUE,
+      renv = FALSE, cleanup = FALSE
+    )
+  )
+
+  lines <- readLines(proj)
+  # Default follows the user's global RStudio setting; an absent key does too.
+  expect_true("RestoreWorkspace: No" %in% lines)
+  expect_true("SaveWorkspace: No" %in% lines)
+  expect_false(any(grepl("Default", lines, fixed = TRUE)))
+  # The author's other settings stay, in order.
+  expect_identical(lines[c(1L, 5L)], c("Version: 1.0", "Encoding: UTF-8"))
+  expect_identical(attr(status, "rproj_workspace"), "mine.Rproj")
+
+  again <- suppressMessages(
+    study_setup(
+      root, study = "Rproj adopt", study_tracker_id = 4L, adopt = TRUE,
+      renv = FALSE, cleanup = FALSE
+    )
+  )
+  expect_identical(readLines(proj), lines)
+  expect_identical(attr(again, "rproj_workspace"), character(0))
+})
+
+test_that("study_setup leaves a symlinked R project's link and target alone", {
+  skip_on_os("windows")
+  root <- tempfile("rproj-link-")
+  shared <- tempfile("rproj-shared-")
+  on.exit(unlink(c(root, shared), recursive = TRUE), add = TRUE)
+  suppressMessages(
+    study_setup(root, study = "Rproj adopt", study_tracker_id = 5L, renv = FALSE)
+  )
+  unlink(list.files(root, "[.]Rproj$", full.names = TRUE))
+  dir.create(shared)
+  target <- file.path(shared, "shared.Rproj")
+  writeLines(c("Version: 1.0", "", "RestoreWorkspace: Default"), target)
+  link <- file.path(root, "mine.Rproj")
+  file.symlink(target, link)
+
+  expect_message(
+    status <- study_setup(
+      root, study = "Rproj adopt", study_tracker_id = 5L, adopt = TRUE,
+      renv = FALSE, cleanup = FALSE
+    ),
+    "mine.Rproj.*link"
+  )
+
+  expect_identical(Sys.readlink(link), target)
+  expect_identical(
+    readLines(target), c("Version: 1.0", "", "RestoreWorkspace: Default")
+  )
+  expect_identical(attr(status, "rproj_workspace"), character(0))
+})
+
+test_that("study_setup skips a directory named like an R project", {
+  root <- tempfile("rproj-dir-")
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  suppressMessages(
+    study_setup(root, study = "Rproj adopt", study_tracker_id = 6L, renv = FALSE)
+  )
+  dir.create(file.path(root, "old.Rproj"))
+
+  status <- suppressMessages(
+    study_setup(
+      root, study = "Rproj adopt", study_tracker_id = 6L, adopt = TRUE,
+      renv = FALSE, cleanup = FALSE
+    )
+  )
+
+  expect_true(dir.exists(file.path(root, "old.Rproj")))
+  expect_identical(attr(status, "rproj_workspace"), character(0))
 })
 
 test_that("study_setup sees a hidden existing R project", {
