@@ -8,7 +8,12 @@ the default or a named dataset exists.
 When the root holds no .Rproj file, one named for the root
 directory is written, so that opening the project and
 study_root() agree on the study root. An existing project is
-left unchanged.
+kept, with one change: where it leaves RestoreWorkspace or
+SaveWorkspace at Default, or leaves them out, so that they follow
+the user's global RStudio setting, they are set to No. The files
+changed are named in the &quot;rproj_workspace&quot; attribute. An explicit
+Yes is kept. A project file that is a symbolic link is left alone,
+with a message, and a directory named like one is skipped.
 .renvignore ignores outputs (reports, figures, saved estimates, data)
 by extension, so renv still reads every job, wherever it sits. An existing
 .renvignore gains the lines it lacks and keeps its own. The one exception
@@ -70,7 +75,12 @@ the default or a named dataset exists.
 When the root holds no .Rproj file, one named for the root
 directory is written, so that opening the project and
 study_root() agree on the study root. An existing project is
-left unchanged.
+kept, with one change: where it leaves RestoreWorkspace or
+SaveWorkspace at Default, or leaves them out, so that they follow
+the user's global RStudio setting, they are set to No. The files
+changed are named in the &quot;rproj_workspace&quot; attribute. An explicit
+Yes is kept. A project file that is a symbolic link is left alone,
+with a message, and a directory named like one is skipped.
 .renvignore ignores outputs (reports, figures, saved estimates, data)
 by extension, so renv still reads every job, wherever it sits. An existing
 .renvignore gains the lines it lacks and keeps its own. The one exception
@@ -191,7 +201,12 @@ the default or a named dataset exists.</p>
 <p>When the root holds no <code>.Rproj</code> file, one named for the root
 directory is written, so that opening the project and
 <code><a href="study_root.html">study_root()</a></code> agree on the study root. An existing project is
-left unchanged.</p>
+kept, with one change: where it leaves <code>RestoreWorkspace</code> or
+<code>SaveWorkspace</code> at <code>Default</code>, or leaves them out, so that they follow
+the user's global RStudio setting, they are set to <code>No</code>. The files
+changed are named in the <code>"rproj_workspace"</code> attribute. An explicit
+<code>Yes</code> is kept. A project file that is a symbolic link is left alone,
+with a message, and a directory named like one is skipped.</p>
 <p><code>.renvignore</code> ignores outputs (reports, figures, saved estimates, data)
 by extension, so renv still reads every job, wherever it sits. An existing
 <code>.renvignore</code> gains the lines it lacks and keeps its own. The one exception
@@ -376,7 +391,9 @@ folders cleanup could not remove, all relative to the root.
 With <code>renv = TRUE</code> it carries a <code>"renv"</code> attribute,
 <code>"initialized"</code>, <code>"retained"</code> or <code>"repaired"</code>. It always carries a
 <code>"renvignore_removed"</code> attribute: the retired folder lines removed
-from an existing <code>.renvignore</code>, <code>character(0)</code> when there were none.</p>
+from an existing <code>.renvignore</code>, <code>character(0)</code> when there were none;
+and a <code>"rproj_workspace"</code> attribute: the existing <code>.Rproj</code> files whose
+<code>.RData</code> restore or save was set to <code>No</code>, <code>character(0)</code> when none was.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -388,10 +405,10 @@ from an existing <code>.renvignore</code>, <code>character(0)</code> when there 
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">root</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"study-setup-example"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">study_setup</span><span class="op">(</span><span class="va">root</span>, study <span class="op">=</span> <span class="st">"Example"</span>, study_tracker_id <span class="op">=</span> <span class="fl">1L</span>, renv <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> Study: /tmp/RtmpIjkdCV/study-setup-example</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Study: /tmp/RtmpF3e34v/study-setup-example</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [x] _study.yml — study: Example</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpIjkdCV/study-setup-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpF3e34v/study-setup-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [ ] manifest.yaml — no manifest.yaml; register_data() creates it</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [ ] dataset — no default dataset registered; run register_data()</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars</span>

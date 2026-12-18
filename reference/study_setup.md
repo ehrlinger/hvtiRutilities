@@ -14,7 +14,13 @@ after the default or a named dataset exists.
 When the root holds no `.Rproj` file, one named for the root directory
 is written, so that opening the project and
 [`study_root()`](https://ehrlinger.github.io/hvtiRutilities/reference/study_root.md)
-agree on the study root. An existing project is left unchanged.
+agree on the study root. An existing project is kept, with one change:
+where it leaves `RestoreWorkspace` or `SaveWorkspace` at `Default`, or
+leaves them out, so that they follow the user's global RStudio setting,
+they are set to `No`. The files changed are named in the
+`"rproj_workspace"` attribute. An explicit `Yes` is kept. A project file
+that is a symbolic link is left alone, with a message, and a directory
+named like one is skipped.
 
 `.renvignore` ignores outputs (reports, figures, saved estimates, data)
 by extension, so renv still reads every job, wherever it sits. An
@@ -204,7 +210,9 @@ An object of class `"study_status"`, returned visibly. With
 root. With `renv = TRUE` it carries a `"renv"` attribute,
 `"initialized"`, `"retained"` or `"repaired"`. It always carries a
 `"renvignore_removed"` attribute: the retired folder lines removed from
-an existing `.renvignore`, `character(0)` when there were none.
+an existing `.renvignore`, `character(0)` when there were none; and a
+`"rproj_workspace"` attribute: the existing `.Rproj` files whose
+`.RData` restore or save was set to `No`, `character(0)` when none was.
 
 ## See also
 
@@ -217,10 +225,10 @@ an existing `.renvignore`, `character(0)` when there were none.
 ``` r
 root <- file.path(tempdir(), "study-setup-example")
 study_setup(root, study = "Example", study_tracker_id = 1L, renv = FALSE)
-#> Study: /tmp/RtmpIjkdCV/study-setup-example
+#> Study: /tmp/RtmpF3e34v/study-setup-example
 #> 
 #> [x] _study.yml — study: Example
-#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpIjkdCV/study-setup-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
+#> [ ] renv.lock — no renv.lock; set the study up with hvtiR::setup(study = "Example", study_tracker_id = 1L, root = "/tmp/RtmpF3e34v/study-setup-example", adopt = TRUE), run with no project open, not renv::init(). Adopting deletes tp.* files: see hvtiR's "Start here" first
 #> [ ] manifest.yaml — no manifest.yaml; register_data() creates it
 #> [ ] dataset — no default dataset registered; run register_data()
 #> [ ] provenance — no .qmd/.Rmd sources found; 0 sidecars
