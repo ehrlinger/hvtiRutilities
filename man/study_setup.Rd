@@ -122,7 +122,8 @@ kept, with one change: where it leaves \code{RestoreWorkspace} or
 \code{SaveWorkspace} at \code{Default}, or leaves them out, so that they follow
 the user's global RStudio setting, they are set to \code{No}. The files
 changed are named in the \code{"rproj_workspace"} attribute. An explicit
-\code{Yes} is kept.
+\code{Yes} is kept. A project file that is a symbolic link is left alone,
+with a message, and a directory named like one is skipped.
 
 \code{.renvignore} ignores outputs (reports, figures, saved estimates, data)
 by extension, so renv still reads every job, wherever it sits. An existing
