@@ -170,7 +170,7 @@ test_that("study_setup writes an R project named for the study directory", {
   expect_identical(readLines(proj, n = 1L), "Version: 1.0")
 })
 
-test_that("study_setup leaves an existing R project alone", {
+test_that("study_setup keeps an existing R project and its explicit choices", {
   root <- tempfile("rproj-existing-")
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
   suppressMessages(
@@ -193,6 +193,47 @@ test_that("study_setup leaves an existing R project alone", {
     readLines(file.path(root, "mine.Rproj"))[[3L]],
     "RestoreWorkspace: Yes"
   )
+  # An explicit Yes is the author's choice and is kept.
+  expect_false("RestoreWorkspace: No" %in% readLines(file.path(root, "mine.Rproj")))
+})
+
+test_that("study_setup turns off .RData in an existing project left at Default", {
+  root <- tempfile("rproj-default-")
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  suppressMessages(
+    study_setup(root, study = "Rproj adopt", study_tracker_id = 4L, renv = FALSE)
+  )
+  unlink(list.files(root, "[.]Rproj$", full.names = TRUE))
+  proj <- file.path(root, "mine.Rproj")
+  writeLines(
+    c("Version: 1.0", "", "RestoreWorkspace: Default", "", "Encoding: UTF-8"),
+    proj
+  )
+
+  status <- suppressMessages(
+    study_setup(
+      root, study = "Rproj adopt", study_tracker_id = 4L, adopt = TRUE,
+      renv = FALSE, cleanup = FALSE
+    )
+  )
+
+  lines <- readLines(proj)
+  # Default follows the user's global RStudio setting; an absent key does too.
+  expect_true("RestoreWorkspace: No" %in% lines)
+  expect_true("SaveWorkspace: No" %in% lines)
+  expect_false(any(grepl("Default", lines, fixed = TRUE)))
+  # The author's other settings stay, in order.
+  expect_identical(lines[c(1L, 5L)], c("Version: 1.0", "Encoding: UTF-8"))
+  expect_identical(attr(status, "rproj_workspace"), "mine.Rproj")
+
+  again <- suppressMessages(
+    study_setup(
+      root, study = "Rproj adopt", study_tracker_id = 4L, adopt = TRUE,
+      renv = FALSE, cleanup = FALSE
+    )
+  )
+  expect_identical(readLines(proj), lines)
+  expect_identical(attr(again, "rproj_workspace"), character(0))
 })
 
 test_that("study_setup sees a hidden existing R project", {

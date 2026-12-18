@@ -70,6 +70,36 @@
   unique(have[drop])
 }
 
+# Turn off .RData restore and save in an existing R project that leaves them
+# at Default, or leaves them out, which RStudio reads as Default: either
+# follows the user's global setting. An explicit Yes or No is the author's
+# and is kept. Returns `TRUE` when the file changed.
+.study_rproj_no_workspace <- function(path) {
+  have <- readLines(path, warn = FALSE)
+  out <- have
+  for (key in c("RestoreWorkspace", "SaveWorkspace")) {
+    hit <- grepl(paste0("^", key, ":"), out)
+    value <- trimws(sub("^[^:]*:", "", out[hit]))
+    if (!any(hit)) {
+      out <- c(out, paste0(key, ": No"))
+    } else if (any(value == "Default")) {
+      out[hit][value == "Default"] <- paste0(key, ": No")
+    }
+  }
+  if (identical(out, have)) return(FALSE)
+  mode <- file.info(path)$mode
+  tmp <- tempfile(pattern = paste0(".", basename(path), "-"),
+                  tmpdir = dirname(path))
+  on.exit(unlink(tmp), add = TRUE)
+  writeLines(out, tmp)
+  if (!file.rename(tmp, path)) {
+    stop("could not move the prepared file into place: ", path,
+         call. = FALSE)
+  }
+  Sys.chmod(path, mode, use_umask = FALSE)
+  TRUE
+}
+
 .renv_installed <- function() requireNamespace("renv", quietly = TRUE)
 
 # Whether study_setup() was called from hvtiR's namespace (hvtiR::setup()).
@@ -532,7 +562,11 @@
 #' When the root holds no `.Rproj` file, one named for the root
 #' directory is written, so that opening the project and
 #' [study_root()] agree on the study root. An existing project is
-#' left unchanged.
+#' kept, with one change: where it leaves `RestoreWorkspace` or
+#' `SaveWorkspace` at `Default`, or leaves them out, so that they follow
+#' the user's global RStudio setting, they are set to `No`. The files
+#' changed are named in the `"rproj_workspace"` attribute. An explicit
+#' `Yes` is kept.
 #'
 #' `.renvignore` ignores outputs (reports, figures, saved estimates, data)
 #' by extension, so renv still reads every job, wherever it sits. An existing
@@ -657,7 +691,9 @@
 #'   With `renv = TRUE` it carries a `"renv"` attribute,
 #'   `"initialized"`, `"retained"` or `"repaired"`. It always carries a
 #'   `"renvignore_removed"` attribute: the retired folder lines removed
-#'   from an existing `.renvignore`, `character(0)` when there were none.
+#'   from an existing `.renvignore`, `character(0)` when there were none;
+#'   and a `"rproj_workspace"` attribute: the existing `.Rproj` files whose
+#'   `.RData` restore or save was set to `No`, `character(0)` when none was.
 #'
 #' @seealso [study_status()], [study_config()],
 #'   [study_dir()]
@@ -896,8 +932,13 @@ study_setup <- function(root = NULL, study, study_tracker_id = NULL,
 
   # An R project beside _study.yml means opening the project, here::here()
   # and study_root() all name the same directory. An existing project, of
-  # any name, is the author's and is left alone.
-  if (!length(list.files(root, pattern = "[.]Rproj$", all.files = TRUE))) {
+  # any name, is the author's and is kept, except that .RData restore and
+  # save left at Default are turned off.
+  rproj_existing <- list.files(root, pattern = "[.]Rproj$", all.files = TRUE)
+  rproj_workspace <- rproj_existing[vapply(
+    file.path(root, rproj_existing), .study_rproj_no_workspace, logical(1)
+  )]
+  if (!length(rproj_existing)) {
     .study_write_lines_if_missing(
       c("Version: 1.0", "", "RestoreWorkspace: No", "SaveWorkspace: No",
         "AlwaysSaveHistory: No", "", "EnableCodeIndexing: Yes",
@@ -914,5 +955,6 @@ study_setup <- function(root = NULL, study, study_tracker_id = NULL,
   attr(status, "cleanup") <- cleaned
   attr(status, "renv") <- renv_state
   attr(status, "renvignore_removed") <- renvignore_removed
+  attr(status, "rproj_workspace") <- rproj_workspace
   status
 }
