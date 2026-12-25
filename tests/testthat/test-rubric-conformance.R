@@ -189,7 +189,7 @@ test_that("the shared provenance record conforms: seven fields, stated types and
   expect_identical(names(rec)[1:7], c("package", "version", "sha", "method", "seed", "rng_kind", "time"))
   expect_identical(rec$package, "hvtiRutilities")
   expect_identical(rec$seed, NA_integer_)
-  expect_length(rec$rng_kind, 3L)
+  expect_length(rec$rng_kind, length(RNGkind()))
   bad <- rec
   bad$seed <- 1.5
   expect_false(hvtiRutilities:::.hvti_provenance_conforms(bad))

@@ -45,13 +45,21 @@
 .hvti_provenance_conforms <- function(record) {
   types <- .hvti_provenance_types()
   if (!is.list(record) || !all(names(types) %in% names(record))) return(FALSE)
-  # method is "character", any length of at least one; the rest are fixed.
+  # method is "character", any length of at least one; rng_kind is as long as
+  # the writing R's RNGkind(), three in R 4.6 and four in R-devel since
+  # 2026-12, so at least three; the rest are fixed.
   lengths <- c(package = 1L, version = 1L, sha = 1L, method = NA, seed = 1L, rng_kind = 3L, time = 1L)
   all(vapply(names(types), function(k) {
     v <- record[[k]]
     type_ok <- switch(types[[k]], character = is.character(v), integer = is.integer(v),
                       POSIXct = inherits(v, "POSIXct"))
-    len_ok <- if (is.na(lengths[[k]])) length(v) >= 1L else length(v) == lengths[[k]]
+    len_ok <- if (is.na(lengths[[k]])) {
+      length(v) >= 1L
+    } else if (k == "rng_kind") {
+      length(v) >= lengths[[k]]
+    } else {
+      length(v) == lengths[[k]]
+    }
     type_ok && len_ok
   }, logical(1)))
 }
