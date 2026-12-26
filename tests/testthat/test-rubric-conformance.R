@@ -189,7 +189,17 @@ test_that("the shared provenance record conforms: seven fields, stated types and
   expect_identical(names(rec)[1:7], c("package", "version", "sha", "method", "seed", "rng_kind", "time"))
   expect_identical(rec$package, "hvtiRutilities")
   expect_identical(rec$seed, NA_integer_)
-  expect_length(rec$rng_kind, 3L)
+  expect_length(rec$rng_kind, length(RNGkind()))
+  # Three kinds to R 4.6, four from R 4.7.0 (binom.kind): a record from either conforms on both.
+  kinds <- c("Mersenne-Twister", "Inversion", "Rejection", "BTPE")
+  for (n in 3:4) {
+    ok <- rec
+    ok$rng_kind <- kinds[seq_len(n)]
+    expect_true(hvtiRutilities:::.hvti_provenance_conforms(ok), label = paste(n, "RNG kinds"))
+  }
+  bad <- rec
+  bad$rng_kind <- kinds[1:2]
+  expect_false(hvtiRutilities:::.hvti_provenance_conforms(bad))
   bad <- rec
   bad$seed <- 1.5
   expect_false(hvtiRutilities:::.hvti_provenance_conforms(bad))
