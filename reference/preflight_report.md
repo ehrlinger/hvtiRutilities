@@ -43,7 +43,7 @@ preflight_report()
 #> 1               R  TRUE      4.6.2
 #> 2  TemporalHazard FALSE           
 #> 3  hvtiRutilities  TRUE     1.5.33
-#> 4           haven  TRUE      2.6.0
+#> 4           haven  TRUE      2.6.1
 #> 5        survival  TRUE     3.8.12
 #> 6       hvtiPlotR FALSE           
 #> 7        testthat  TRUE      3.3.2

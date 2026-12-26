@@ -38,6 +38,6 @@ yaml::write_yaml(
   file.path(root, "_study.yml")
 )
 study_root(root)
-#> [1] "/tmp/RtmpF3e34v/study-root-example"
+#> [1] "/tmp/Rtmpu5s5h3/study-root-example"
 unlink(root, recursive = TRUE)
 ```

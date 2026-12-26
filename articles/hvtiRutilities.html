@@ -81,7 +81,7 @@
       <h1>Getting Started with hvtiRutilities</h1>
 
       <p class="author">John Ehrlinger</p>
-      <p class="date">2026-12-18</p>
+      <p class="date">2026-12-26</p>
 
       <small class="dont-index">Source: <a href="https://github.com/ehrlinger/hvtiRutilities/blob/main/vignettes/hvtiRutilities.qmd" class="external-link"><code>vignettes/hvtiRutilities.qmd</code></a></small>
       <div class="d-none name"><code></code></div>
@@ -160,17 +160,17 @@
 <span><span class="co">#&gt; 'data.frame':    100 obs. of  7 variables:</span></span>
 <span><span class="co">#&gt;  $ id     : int  1 2 3 4 5 6 7 8 9 10 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Patient Identifier"</span></span>
-<span><span class="co">#&gt;  $ boolean: int  2 2 2 1 2 2 1 1 2 1 ...</span></span>
+<span><span class="co">#&gt;  $ boolean: int  1 1 2 2 2 2 2 2 2 2 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Binary Indicator"</span></span>
-<span><span class="co">#&gt;  $ logical: chr  "T" "T" "T" "F" ...</span></span>
+<span><span class="co">#&gt;  $ logical: chr  "F" "F" "T" "T" ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Logical Status"</span></span>
-<span><span class="co">#&gt;  $ f_real : num  0.527 0.71 0.553 0.798 0.288 ...</span></span>
+<span><span class="co">#&gt;  $ f_real : num  0.6668 0.3586 0.0259 0.6668 0.4223 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Random Uniform Value"</span></span>
-<span><span class="co">#&gt;  $ float  : num  -0.179 0.254 -0.304 -0.832 -1.201 ...</span></span>
+<span><span class="co">#&gt;  $ float  : num  0.0912 -1.1609 0.8791 -1.3482 -0.4034 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Random Normal Value"</span></span>
-<span><span class="co">#&gt;  $ char   : chr  "male" "female" "female" "male" ...</span></span>
+<span><span class="co">#&gt;  $ char   : chr  "female" "female" "male" "female" ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Gender"</span></span>
-<span><span class="co">#&gt;  $ factor : Factor w/ 5 levels "C1","C2","C3",..: 3 1 4 5 3 5 1 3 4 3 ...</span></span>
+<span><span class="co">#&gt;  $ factor : Factor w/ 5 levels "C1","C2","C3",..: 2 3 1 1 5 2 1 3 4 2 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Category Group"</span></span></code></pre></div>
 </div>
 <p>Notice that the sample data has: - <code>boolean</code>: integer values (1, 2) - <code>logical</code>: character values (“F”, “T”) - <code>char</code>: character values (“male”, “female”)</p>
@@ -190,17 +190,17 @@
 <span><span class="co">#&gt; 'data.frame':    100 obs. of  7 variables:</span></span>
 <span><span class="co">#&gt;  $ id     : int  1 2 3 4 5 6 7 8 9 10 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Patient Identifier"</span></span>
-<span><span class="co">#&gt;  $ boolean: Factor w/ 2 levels "1","2": 2 2 2 1 2 2 1 1 2 1 ...</span></span>
+<span><span class="co">#&gt;  $ boolean: Factor w/ 2 levels "1","2": 1 1 2 2 2 2 2 2 2 2 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Binary Indicator"</span></span>
-<span><span class="co">#&gt;  $ logical: Factor w/ 2 levels "F","T": 2 2 2 1 2 2 1 1 2 1 ...</span></span>
+<span><span class="co">#&gt;  $ logical: Factor w/ 2 levels "F","T": 1 1 2 2 2 2 2 2 2 2 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Logical Status"</span></span>
-<span><span class="co">#&gt;  $ f_real : Factor w/ 9 levels "0.263343718135729",..: 5 7 6 8 2 9 3 7 9 8 ...</span></span>
+<span><span class="co">#&gt;  $ f_real : Factor w/ 9 levels "0.0066730638500303",..: 7 3 2 7 5 9 1 5 2 5 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Random Uniform Value"</span></span>
-<span><span class="co">#&gt;  $ float  : num  -0.179 0.254 -0.304 -0.832 -1.201 ...</span></span>
+<span><span class="co">#&gt;  $ float  : num  0.0912 -1.1609 0.8791 -1.3482 -0.4034 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Random Normal Value"</span></span>
-<span><span class="co">#&gt;  $ char   : Factor w/ 2 levels "female","male": 2 1 1 2 1 1 1 1 1 1 ...</span></span>
+<span><span class="co">#&gt;  $ char   : Factor w/ 2 levels "female","male": 1 1 2 1 2 1 1 2 1 2 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Gender"</span></span>
-<span><span class="co">#&gt;  $ factor : Factor w/ 5 levels "C1","C2","C3",..: 3 1 4 5 3 5 1 3 4 3 ...</span></span>
+<span><span class="co">#&gt;  $ factor : Factor w/ 5 levels "C1","C2","C3",..: 2 3 1 1 5 2 1 3 4 2 ...</span></span>
 <span><span class="co">#&gt;   ..- attr(*, "label")= chr "Category Group"</span></span>
 <span><span class="co">#&gt;  - attr(*, "hvti_type_conversion")='data.frame': 7 obs. of  6 variables:</span></span>
 <span><span class="co">#&gt;   ..$ variable    : chr [1:7] "id" "boolean" "logical" "f_real" ...</span></span>
@@ -651,10 +651,10 @@
 <span><span class="co">#&gt; [1] labelled_2.16.1       hvtiRutilities_1.5.33</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
-<span><span class="co">#&gt;  [1] vctrs_0.7.4      cli_3.6.6        knitr_1.52       rlang_1.3.0     </span></span>
-<span><span class="co">#&gt;  [5] xfun_0.63        otel_0.3.0       forcats_1.0.1    haven_2.6.0     </span></span>
-<span><span class="co">#&gt;  [9] generics_0.1.4   S7_1.0.1         jsonlite_2.0.0   glue_1.8.1      </span></span>
-<span><span class="co">#&gt; [13] htmltools_0.5.9  hms_1.1.4        rmarkdown_2.32   evaluate_1.0.5  </span></span>
+<span><span class="co">#&gt;  [1] vctrs_0.7.4      cli_3.6.6        knitr_1.53       rlang_1.3.0     </span></span>
+<span><span class="co">#&gt;  [5] xfun_0.64        otel_0.3.0       forcats_1.0.1    haven_2.6.1     </span></span>
+<span><span class="co">#&gt;  [9] generics_0.1.4   S7_1.0.1         jsonlite_2.1.0   glue_1.8.1      </span></span>
+<span><span class="co">#&gt; [13] htmltools_0.5.9  hms_1.1.4        rmarkdown_2.33   evaluate_1.0.5  </span></span>
 <span><span class="co">#&gt; [17] tibble_3.3.1     fastmap_1.2.0    yaml_2.3.12      lifecycle_1.0.5 </span></span>
 <span><span class="co">#&gt; [21] compiler_4.6.2   dplyr_1.2.1      pkgconfig_2.0.3  digest_0.6.39   </span></span>
 <span><span class="co">#&gt; [25] R6_2.6.1         tidyselect_1.2.1 pillar_1.11.1    magrittr_2.0.5  </span></span>
